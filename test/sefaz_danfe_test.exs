@@ -97,8 +97,8 @@ defmodule SefazDanfeTest do
     test "validates the options" do
       xml = Fixtures.proc_xml()
 
-      assert {:error, {:invalid_options, {:unknown, [:orientation]}}} =
-               SefazDanfe.render(xml, orientation: :landscape)
+      assert {:error, {:invalid_options, {:unknown, [:bleed]}}} =
+               SefazDanfe.render(xml, bleed: true)
 
       assert {:error, {:invalid_options, :not_a_boolean}} =
                SefazDanfe.render(xml, canceled: "yes")

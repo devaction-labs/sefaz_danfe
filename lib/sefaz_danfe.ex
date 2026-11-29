@@ -25,12 +25,18 @@ defmodule SefazDanfe do
     * `:canceled` - the NF-e or NFC-e is canceled (event 110111): the PDF says so. Default `false`.
     * `:closed` - the MDF-e is closed (encerrado): the PDF says so. Default `false`.
 
+    * `:orientation` - the page of the DANFE of an NF-e (model 55): `:portrait`, `:landscape` or
+      `:auto` (the default), which follows the `tpImp` of the XML (2 is landscape, anything else
+      is portrait). The landscape DANFE has the canhoto on the left, vertical, as the MOC
+      (Anexo II) lays it out. Ignored for the other documents.
+
   An option that does not apply to the document is accepted and ignored.
 
   ## Errors
 
     * `{:error, :unsupported_document}` - the XML is not one of the documents above;
-    * `{:error, {:invalid_options, reason}}` - an unknown option or a value that is not a boolean;
+    * `{:error, {:invalid_options, reason}}` - an unknown option, a value that is not a boolean or an
+      `:orientation` other than `:auto`, `:portrait` or `:landscape`;
     * `{:error, {:unreadable, reason}}` - the XML cannot be parsed;
     * `{:error, :no_access_key}`, `{:error, {:barcode, reason}}`, `{:error, {:qr_code, reason}}` -
       the document has no usable access key or QR text;
@@ -84,9 +90,15 @@ defmodule SefazDanfe do
 
   defp do_render(type, model, xml, opts) do
     with {:ok, data} <- read(type, model, xml, opts) do
-      Renderer.render(type, data)
+      Renderer.render(type, data, orientation: orientation(type, data, opts[:orientation]))
     end
   end
+
+  defp orientation(:nfe, data, :auto),
+    do: if(data["print_type"] == 2, do: :landscape, else: :portrait)
+
+  defp orientation(:nfe, _data, orientation), do: orientation
+  defp orientation(_type, _data, _orientation), do: :portrait
 
   defp read(:nfe, _model, xml, opts),
     do: unreadable(Nfe.Data.from_xml(xml, canceled: opts[:canceled]))
@@ -104,8 +116,9 @@ defmodule SefazDanfe do
 
   defp validate(opts) when is_list(opts) do
     with true <- Keyword.keyword?(opts),
-         {:ok, opts} <- Keyword.validate(opts, canceled: false, closed: false) do
-      booleans(opts)
+         {:ok, opts} <-
+           Keyword.validate(opts, canceled: false, closed: false, orientation: :auto) do
+      with {:ok, opts} <- booleans(opts), do: check_orientation(opts)
     else
       false -> {:error, {:invalid_options, :not_a_keyword_list}}
       {:error, unknown} -> {:error, {:invalid_options, {:unknown, unknown}}}
@@ -115,9 +128,17 @@ defmodule SefazDanfe do
   defp validate(_opts), do: {:error, {:invalid_options, :not_a_keyword_list}}
 
   defp booleans(opts) do
-    if Enum.all?(opts, fn {_key, value} -> is_boolean(value) end),
+    if Enum.all?(Keyword.take(opts, [:canceled, :closed]), fn {_key, value} ->
+         is_boolean(value)
+       end),
+       do: {:ok, opts},
+       else: {:error, {:invalid_options, :not_a_boolean}}
+  end
+
+  defp check_orientation(opts) do
+    if opts[:orientation] in [:auto, :portrait, :landscape],
       do: {:ok, opts},
-      else: {:error, {:invalid_options, :not_a_boolean}}
+      else: {:error, {:invalid_options, :invalid_orientation}}
   end
 
   defp detect(xml) do

@@ -6,7 +6,7 @@ browser):
 
 | XML                                              | Document            |
 | ------------------------------------------------ | ------------------- |
-| `nfeProc` / `NFe`, model 55                      | DANFE (portrait)    |
+| `nfeProc` / `NFe`, model 55                      | DANFE (portrait or landscape) |
 | `nfeProc` / `NFe`, model 65                      | DANFE NFC-e (80 mm) |
 | `cteProc` / `CTe` (57), `cteOSProc` / `CTeOS` (67) | DACTE             |
 | `mdfeProc` / `MDFe`                              | DAMDFE              |
@@ -40,6 +40,9 @@ data["number"]
 
 The document is recognised from the XML. Options:
 
+  * `orientation: :auto | :portrait | :landscape` - the page of the DANFE of an NF-e (model 55). `:auto`
+    (the default) follows the `tpImp` of the XML: 2 is landscape (A4 on its side, with the canhoto
+    vertical on the left), anything else is portrait. Ignored for the other documents;
   * `canceled: true` - the NF-e or NFC-e was canceled (event 110111): the PDF says so;
   * `closed: true` - the MDF-e was closed: the PDF says so.
 

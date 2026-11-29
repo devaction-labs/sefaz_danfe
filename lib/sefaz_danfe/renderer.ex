@@ -3,7 +3,7 @@ defmodule SefazDanfe.Renderer do
   Draws the PDF of a document from the data `SefazDanfe.data/2` reads: the one place that calls
   Typst.
 
-  The layouts are `priv/templates/{danfe,danfce,dacte,damdfe}.typ`, compiled by Typst (the `typst`
+  The layouts are `priv/templates/{danfe,danfe_landscape,danfce,dacte,damdfe}.typ`, compiled by Typst (the `typst`
   package, a precompiled NIF: no external binary and no browser). A template is static: the data
   goes in as a JSON file of Typst's virtual file system, never interpolated into the markup, so
   nothing in an XML can be read as Typst. The fonts are the ones in `priv/fonts` (IBM Plex Sans, SIL
@@ -19,10 +19,17 @@ defmodule SefazDanfe.Renderer do
 
   @templates_dir Path.expand("../../priv/templates", __DIR__)
 
-  @templates Map.new([:nfe, :nfce, :cte, :mdfe], fn type ->
-               file = %{nfe: "danfe", nfce: "danfce", cte: "dacte", mdfe: "damdfe"}[type]
+  @files %{
+    nfe: "danfe",
+    nfe_landscape: "danfe_landscape",
+    nfce: "danfce",
+    cte: "dacte",
+    mdfe: "damdfe"
+  }
+
+  @templates Map.new(@files, fn {template, file} ->
                path = Path.join(@templates_dir, file <> ".typ")
-               {type, {path, File.read!(path)}}
+               {template, {path, File.read!(path)}}
              end)
 
   for {_type, {path, _source}} <- @templates do
@@ -37,16 +44,25 @@ defmodule SefazDanfe.Renderer do
   Errors: `{:error, :no_access_key}` for data without the key, `{:error, {:barcode, reason}}` and
   `{:error, {:qr_code, reason}}` for a key or QR text that cannot be encoded, and
   `{:error, {:typst, reason}}` when Typst cannot compile the layout with that data.
+
+  `opts` takes `:orientation` (`:portrait`, the default, or `:landscape`), which only applies to
+  the DANFE of the NF-e (`:nfe`).
   """
-  @spec render(type(), map()) :: {:ok, binary()} | {:error, term()}
-  def render(type, %{"access_key" => key} = data)
+  @spec render(type(), map(), keyword()) :: {:ok, binary()} | {:error, term()}
+  def render(type, data, opts \\ [])
+
+  def render(type, %{"access_key" => key} = data, opts)
       when type in [:nfe, :nfce, :cte, :mdfe] and is_binary(key) do
     with {:ok, payload} <- payload(type, key, data) do
-      typst(type, payload)
+      typst(template(type, opts[:orientation]), payload)
     end
   end
 
-  def render(type, _data) when type in [:nfe, :nfce, :cte, :mdfe], do: {:error, :no_access_key}
+  def render(type, _data, _opts) when type in [:nfe, :nfce, :cte, :mdfe],
+    do: {:error, :no_access_key}
+
+  defp template(:nfe, :landscape), do: :nfe_landscape
+  defp template(type, _orientation), do: type
 
   defp payload(:nfce, _key, data) do
     with {:ok, qr} <- qr(data["qr_code"]) do
@@ -85,8 +101,8 @@ defmodule SefazDanfe.Renderer do
     end
   end
 
-  defp typst(type, payload) do
-    {_path, source} = Map.fetch!(@templates, type)
+  defp typst(template, payload) do
+    {_path, source} = Map.fetch!(@templates, template)
 
     case Typst.render_to_pdf(source, [],
            assets: [{"data.json", JSON.encode!(payload)}],
