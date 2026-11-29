@@ -9,6 +9,17 @@
 #let module = 0.27mm
 #let homologation = d.homologation
 
+// the emitter's logo: a virtual file read as bytes, drawn in a fixed box (never part of the markup)
+#let logo = doc.at("logo", default: none)
+#let logo-image(width, height) = image(read("logo", encoding: none), format: logo, width: width, height: height, fit: "contain")
+
+// DACTE manual: the contingency notice by tpEmis (5 FS-DA, 4 EPEC); SVC (7, 8) prints as normal
+#let notice = if d.emission_type == 5 {
+  "DACTE EM CONTINGÊNCIA - IMPRESSO EM DECORRÊNCIA DE PROBLEMAS TÉCNICOS"
+} else if d.emission_type == 4 {
+  "DACTE impresso em contingência - EPEC regularmente recebido pela Receita Federal do Brasil"
+} else { none }
+
 // ---------------------------------------------------------------------------------------------
 // helpers
 
@@ -101,25 +112,33 @@
   if homologation {
     block(width: 100%, height: 5mm, fill: rgb("#333333"), align(center + horizon, text(size: 7.5pt, weight: "bold", fill: white, "AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL")))
   }
+  if notice != none {
+    block(width: 100%, height: 5mm, fill: rgb("#8a4b00"), align(center + horizon, text(size: 6.8pt, weight: "bold", fill: white, notice)))
+  }
   grid(
     columns: (80mm, 36mm, 84mm),
     rows: 34mm,
     stroke: rule,
     // emitter
-    block(width: 100%, height: 100%, inset: 1.5mm, align(center + horizon, {
-      text(size: 9.5pt, weight: "bold", t(g(emitter, "name")))
-      linebreak()
-      set text(size: 7pt)
-      t(g(emitter, "address"))
-      linebreak()
-      join((g(emitter, "city"), if g(emitter, "zip") != none { "CEP " + g(emitter, "zip") }), " - ")
-      linebreak()
-      join((if g(emitter, "tax_id") != none { "CNPJ: " + g(emitter, "tax_id") }, if g(emitter, "state_registration") != none { "IE: " + g(emitter, "state_registration") }), "   ")
-      if g(emitter, "phone") != none {
+    block(width: 100%, height: 100%, inset: 1.5mm, {
+      let identity = align(center + horizon, {
+        text(size: 9.5pt, weight: "bold", t(g(emitter, "name")))
         linebreak()
-        [Fone: #g(emitter, "phone")]
+        set text(size: 7pt)
+        t(g(emitter, "address"))
+        linebreak()
+        join((g(emitter, "city"), if g(emitter, "zip") != none { "CEP " + g(emitter, "zip") }), " - ")
+        linebreak()
+        join((if g(emitter, "tax_id") != none { "CNPJ: " + g(emitter, "tax_id") }, if g(emitter, "state_registration") != none { "IE: " + g(emitter, "state_registration") }), "   ")
+        if g(emitter, "phone") != none {
+          linebreak()
+          [Fone: #g(emitter, "phone")]
+        }
+      })
+      if logo == none { identity } else {
+        grid(columns: (24mm, 1fr), column-gutter: 1.5mm, rows: 100%, align(center + horizon, logo-image(24mm, 24mm)), identity)
       }
-    })),
+    }),
     // DACTE
     block(width: 100%, height: 100%, inset: 1.2mm, align(center + horizon, {
       text(size: 13pt, weight: "bold", d.title)
@@ -279,5 +298,9 @@
       linebreak()
       [#t(field.name): #t(field.text)]
     }
+  }
+  if notice != none and d.contingency != none {
+    linebreak()
+    join((if d.contingency.entered_at != none { "Entrada em contingência: " + d.contingency.entered_at }, if d.contingency.reason != none { "Justificativa: " + d.contingency.reason }), " - ")
   }
 }))

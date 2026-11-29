@@ -13,6 +13,7 @@ defmodule SefazDanfe.Mdfe.Data do
   `opts` takes `:closed` (default `false`): the DAMDFE of a closed MDF-e says so.
   """
 
+  alias SefazDanfe.Contingency
   alias SefazDanfe.Format
   alias SefazNfe.Builder
   alias SefazNfe.Endpoints
@@ -84,6 +85,8 @@ defmodule SefazDanfe.Mdfe.Data do
       "start_state" => ide[:uf_ini],
       "end_state" => ide[:uf_fim],
       "planned_trip_start_at" => Format.datetime(ide[:dh_ini_viagem]),
+      "emission_type" => Contingency.emission_type(ide),
+      "contingency" => Contingency.build(:mdfe, ide),
       "protocol" => protocol(protocol),
       "qr_code" => qr_code(parsed[:supl], key, ide),
       "emitter" => emitter(mdfe[:emit]),

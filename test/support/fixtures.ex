@@ -34,6 +34,50 @@ defmodule SefazDanfe.Test.Fixtures do
   @spec xml(String.t(), String.t()) :: String.t()
   def xml(kind, name), do: @dir |> Path.join("#{kind}/#{name}.xml") |> File.read!()
 
+  @doc """
+  `xml` with its `tpEmis` set to `tp_emis` and, unless `contingency: false`, a `dhCont` and an
+  `xJust` closing the `ide`.
+  """
+  @spec with_emission(String.t(), String.t(), keyword()) :: String.t()
+  def with_emission(xml, tp_emis, opts \\ []) do
+    xml =
+      String.replace(xml, ~r{<tpEmis>\d</tpEmis>}, "<tpEmis>#{tp_emis}</tpEmis>", global: false)
+
+    if Keyword.get(opts, :contingency, true) do
+      String.replace(
+        xml,
+        "</ide>",
+        "<dhCont>2026-10-13T09:30:00-03:00</dhCont><xJust>Falha na conexao com a SEFAZ autorizadora</xJust></ide>",
+        global: false
+      )
+    else
+      xml
+    end
+  end
+
+  @doc "A PNG of `size` x `size` pixels, a solid blue square."
+  @spec png(pos_integer()) :: binary()
+  def png(size \\ 40) do
+    row = <<0>> <> :binary.copy(<<0, 80, 200>>, size)
+
+    body =
+      chunk("IHDR", <<size::32, size::32, 8, 2, 0, 0, 0>>) <>
+        chunk("IDAT", :zlib.compress(:binary.copy(row, size))) <> chunk("IEND", <<>>)
+
+    <<137, "PNG\r\n", 26, 10>> <> body
+  end
+
+  defp chunk(type, data) do
+    <<byte_size(data)::32>> <> type <> data <> <<:erlang.crc32(type <> data)::32>>
+  end
+
+  @doc "A small SVG logo."
+  @spec svg() :: binary()
+  def svg do
+    ~s(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><rect width="100" height="40" fill="#0050c8"/>) <>
+      ~s(<circle cx="20" cy="20" r="12" fill="white"/></svg>)
+  end
+
   defp wrap(xml, key, environment) do
     protocol =
       ~s(<protNFe versao="4.00"><infProt><tpAmb>#{environment}</tpAmb><verAplic>SP_NFE_PL_009_V4</verAplic>) <>

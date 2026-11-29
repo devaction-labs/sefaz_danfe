@@ -13,6 +13,7 @@ defmodule SefazDanfe.Cte.Data do
   `modal` and the `additional_info`.
   """
 
+  alias SefazDanfe.Contingency
   alias SefazDanfe.Format
   alias SefazNfe.Builder
 
@@ -87,6 +88,8 @@ defmodule SefazDanfe.Cte.Data do
       "modal" => "Rodoviário",
       "origin" => place(ide[:x_mun_ini], ide[:uf_ini]),
       "destination" => place(ide[:x_mun_fim], ide[:uf_fim]),
+      "emission_type" => Contingency.emission_type(ide),
+      "contingency" => Contingency.build(:cte, ide),
       "protocol" => protocol(protocol),
       "emitter" => emitter(cte[:emit]),
       "taker" => taker(cte, ide),

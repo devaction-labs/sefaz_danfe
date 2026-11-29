@@ -1,6 +1,6 @@
 defmodule SefazDanfe.Nfce.Data do
   @moduledoc """
-  The data of a DANFE NFC-e, read from the `nfeProc` SEFAZ authorized: what the 80 mm receipt is
+  The data of a DANFE NFC-e, read from the `nfeProc` SEFAZ authorized: what the 80 mm or 58 mm receipt is
   drawn from.
 
   Pure, like `SefazDanfe.Nfe.Data` (the NF-e's): it takes the XML and answers a map with string keys
@@ -13,6 +13,7 @@ defmodule SefazDanfe.Nfce.Data do
   `opts` takes `:canceled` (default `false`): the DANFE of a cancelled NFC-e says so.
   """
 
+  alias SefazDanfe.Contingency
   alias SefazDanfe.Format
   alias SefazNfe.Builder
 
@@ -63,6 +64,9 @@ defmodule SefazDanfe.Nfce.Data do
       "series" => Format.series(ide[:serie]),
       "number" => Format.number(ide[:n_nf]),
       "issued_at" => Format.datetime(ide[:dh_emi]),
+      "print_type" => integer(ide[:tp_imp]),
+      "emission_type" => Contingency.emission_type(ide),
+      "contingency" => Contingency.build(:nfce, ide),
       "protocol" => protocol(protocol),
       "emitter" => emitter(nfe[:emit]),
       "consumer" => consumer(nfe[:dest]),

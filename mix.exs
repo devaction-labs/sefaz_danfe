@@ -46,7 +46,7 @@ defmodule SefazDanfe.MixProject do
 
   defp deps do
     [
-      {:sefaz_nfe, "~> 0.4.3"},
+      {:sefaz_nfe, "~> 0.4.3 or ~> 0.5.0"},
       {:typst, "== 0.4.5"},
       {:telemetry, "~> 1.3"},
       {:decimal, "~> 2.0 or ~> 3.0"},

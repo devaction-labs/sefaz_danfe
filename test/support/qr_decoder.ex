@@ -26,7 +26,7 @@ defmodule SefazDanfe.Test.QrDecoder do
     9 => [6, 26, 46]
   }
 
-  @doc "The text of the symbol `%{size: _, runs: _}` (`TaxDoc.Danfe.QrCode.encode/1`)."
+  @doc "The text of the symbol `%{size: _, runs: _}`."
   @spec decode(%{size: pos_integer(), runs: [[non_neg_integer()]]}) :: String.t()
   def decode(%{size: size, runs: runs}) do
     dark =

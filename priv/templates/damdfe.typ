@@ -12,6 +12,13 @@
 #let closed = d.closed
 #let homologation = d.homologation
 
+// the emitter's logo: a virtual file read as bytes, drawn in a fixed box (never part of the markup)
+#let logo = doc.at("logo", default: none)
+#let logo-image(width, height) = image(read("logo", encoding: none), format: logo, width: width, height: height, fit: "contain")
+
+// DAMDFE manual: the contingency notice for tpEmis 2
+#let notice = if d.emission_type == 2 { "DAMDFE EM CONTINGÊNCIA - IMPRESSO EM DECORRÊNCIA DE PROBLEMAS TÉCNICOS" } else { none }
+
 // ---------------------------------------------------------------------------------------------
 // helpers
 
@@ -66,7 +73,7 @@
 #set text(font: "IBM Plex Sans", size: 7pt, lang: "pt", region: "br", hyphenate: false)
 #set par(leading: 0.35em, spacing: 0pt, justify: false)
 
-#let banner-height = if closed or homologation { 5mm } else { 0mm }
+#let banner-height = (if closed or homologation { 5mm } else { 0mm }) + (if notice != none { 5mm } else { 0mm })
 #let header-height = banner-height + 30mm + 9mm
 #let top-margin = 5mm + header-height + 1.5mm
 
@@ -90,32 +97,40 @@
 
   block(width: 100%, height: header-height, breakable: false, {
     if banner.len() > 0 {
-      block(width: 100%, height: banner-height, fill: if closed { rgb("#1b5e20") } else { rgb("#333333") }, align(center + horizon, text(size: 7.5pt, weight: "bold", fill: white, banner.join(" · "))))
+      block(width: 100%, height: 5mm, fill: if closed { rgb("#1b5e20") } else { rgb("#333333") }, align(center + horizon, text(size: 7.5pt, weight: "bold", fill: white, banner.join(" · "))))
+    }
+    if notice != none {
+      block(width: 100%, height: 5mm, fill: rgb("#8a4b00"), align(center + horizon, text(size: 6.8pt, weight: "bold", fill: white, notice)))
     }
     grid(
       columns: (64mm, 32mm, 68mm, 36mm),
       rows: 30mm,
       stroke: rule,
       // emitter
-      block(width: 100%, height: 100%, inset: 1.5mm, align(center + horizon, {
-        text(size: 9.5pt, weight: "bold", t(g(emitter, "name")))
-        linebreak()
-        set text(size: 7pt)
-        t(g(emitter, "street"))
-        linebreak()
-        join((g(emitter, "district"), if g(emitter, "zip") != none { "CEP " + g(emitter, "zip") }), " - ")
-        linebreak()
-        join((g(emitter, "city"), g(emitter, "state")), " - ")
-        if g(emitter, "phone") != none {
+      block(width: 100%, height: 100%, inset: 1.5mm, {
+        let identity = align(center + horizon, {
+          text(size: 9.5pt, weight: "bold", t(g(emitter, "name")))
           linebreak()
-          [Fone: #g(emitter, "phone")]
+          set text(size: 7pt)
+          t(g(emitter, "street"))
+          linebreak()
+          join((g(emitter, "district"), if g(emitter, "zip") != none { "CEP " + g(emitter, "zip") }), " - ")
+          linebreak()
+          join((g(emitter, "city"), g(emitter, "state")), " - ")
+          if g(emitter, "phone") != none {
+            linebreak()
+            [Fone: #g(emitter, "phone")]
+          }
+          linebreak()
+          [CNPJ: #t(g(emitter, "tax_id"))]
+          if g(emitter, "state_registration") != none {
+            [ · IE: #g(emitter, "state_registration")]
+          }
+        })
+        if logo == none { identity } else {
+          grid(columns: (14mm, 1fr), column-gutter: 1mm, rows: 100%, align(center + horizon, logo-image(14mm, 14mm)), identity)
         }
-        linebreak()
-        [CNPJ: #t(g(emitter, "tax_id"))]
-        if g(emitter, "state_registration") != none {
-          [ · IE: #g(emitter, "state_registration")]
-        }
-      })),
+      }),
       // DAMDFE
       block(width: 100%, height: 100%, inset: 1.2mm, align(center, {
         text(size: 13pt, weight: "bold")[DAMDFE]
@@ -265,6 +280,10 @@
     if homologation {
       linebreak()
       [MDF-e emitido em ambiente de homologação - SEM VALOR FISCAL]
+    }
+    if notice != none and d.contingency != none {
+      linebreak()
+      join((if d.contingency.entered_at != none { "Entrada em contingência: " + d.contingency.entered_at }, if d.contingency.reason != none { "Justificativa: " + d.contingency.reason }), " - ")
     }
   })
 })

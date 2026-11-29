@@ -34,19 +34,64 @@ defmodule SefazDanfe.Renderer do
   @doc """
   The PDF of `data` (the map `SefazDanfe.data/2` answers for a document of `type`).
 
+  `opts` are the options that shape the drawing, already validated by `SefazDanfe`: `:logo`
+  (`{:png | :svg, binary}`, a virtual file of the template) and `:paper` (`:mm80` or `:mm58`, the
+  NFC-e receipt).
+
   Errors: `{:error, :no_access_key}` for data without the key, `{:error, {:barcode, reason}}` and
   `{:error, {:qr_code, reason}}` for a key or QR text that cannot be encoded, and
   `{:error, {:typst, reason}}` when Typst cannot compile the layout with that data.
   """
-  @spec render(type(), map()) :: {:ok, binary()} | {:error, term()}
-  def render(type, %{"access_key" => key} = data)
+  @spec render(type(), map(), keyword()) :: {:ok, binary()} | {:error, term()}
+  def render(type, data, opts \\ [])
+
+  def render(type, %{"access_key" => key} = data, opts)
       when type in [:nfe, :nfce, :cte, :mdfe] and is_binary(key) do
     with {:ok, payload} <- payload(type, key, data) do
-      typst(type, payload)
+      typst(type, Map.merge(payload, layout(opts)), assets(opts))
     end
   end
 
-  def render(type, _data) when type in [:nfe, :nfce, :cte, :mdfe], do: {:error, :no_access_key}
+  def render(type, _data, _opts) when type in [:nfe, :nfce, :cte, :mdfe],
+    do: {:error, :no_access_key}
+
+  @doc """
+  Checks a `:logo` option: `{:png, binary}` or `{:svg, binary}` whose bytes are of that format
+  (the PNG signature; an `<svg` element). `:ok` or `{:error, {:logo, reason}}`.
+  """
+  @spec check_logo(term()) :: :ok | {:error, {:logo, term()}}
+  def check_logo({:png, <<137, "PNG\r\n", 26, 10, _rest::binary>>}), do: :ok
+
+  def check_logo({:svg, binary}) when is_binary(binary) do
+    if binary |> binary_part(0, min(byte_size(binary), 4096)) |> String.contains?("<svg"),
+      do: :ok,
+      else: {:error, {:logo, :not_an_svg}}
+  end
+
+  def check_logo({:png, binary}) when is_binary(binary), do: {:error, {:logo, :not_a_png}}
+
+  def check_logo({format, _binary}) when format not in [:png, :svg],
+    do: {:error, {:logo, :unknown_format}}
+
+  def check_logo(_logo), do: {:error, {:logo, :expected_png_or_svg_tuple}}
+
+  # What the templates read next to the data: the paper of the receipt and the logo's format.
+  defp layout(opts) do
+    base = %{"paper" => opts |> Keyword.get(:paper, :mm80) |> Atom.to_string()}
+
+    case Keyword.get(opts, :logo) do
+      {format, _binary} -> Map.put(base, "logo", Atom.to_string(format))
+      nil -> base
+    end
+  end
+
+  # The logo is a virtual file, read by the template as bytes: it is never part of the markup.
+  defp assets(opts) do
+    case Keyword.get(opts, :logo) do
+      {_format, binary} -> [{"logo", binary}]
+      nil -> []
+    end
+  end
 
   defp payload(:nfce, _key, data) do
     with {:ok, qr} <- qr(data["qr_code"]) do
@@ -85,11 +130,11 @@ defmodule SefazDanfe.Renderer do
     end
   end
 
-  defp typst(type, payload) do
+  defp typst(type, payload, assets) do
     {_path, source} = Map.fetch!(@templates, type)
 
     case Typst.render_to_pdf(source, [],
-           assets: [{"data.json", JSON.encode!(payload)}],
+           assets: [{"data.json", JSON.encode!(payload)} | assets],
            extra_fonts: [Application.app_dir(:sefaz_danfe, "priv/fonts")]
          ) do
       {:ok, pdf} -> {:ok, pdf}

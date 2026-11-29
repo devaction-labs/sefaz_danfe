@@ -11,6 +11,18 @@
 #let canceled = d.canceled
 #let homologation = d.homologation
 
+// the emitter's logo: a virtual file read as bytes, drawn in a fixed box (never part of the markup)
+#let logo = doc.at("logo", default: none)
+#let logo-image(width, height) = image(read("logo", encoding: none), format: logo, width: width, height: height, fit: "contain")
+
+// MOC Anexo II: the contingency notice by tpEmis (2 FS-IA and 5 FS-DA, 4 EPEC); SVC (6, 7) prints as normal
+#let epec = d.emission_type == 4
+#let notice = if d.emission_type == 2 or d.emission_type == 5 {
+  "DANFE EM CONTINGÊNCIA - IMPRESSO EM DECORRÊNCIA DE PROBLEMAS TÉCNICOS"
+} else if epec {
+  "DANFE impresso em contingência - EPEC regularmente recebido pela Receita Federal do Brasil"
+} else { none }
+
 // ---------------------------------------------------------------------------------------------
 // helpers
 
@@ -76,7 +88,7 @@
 #set text(font: "IBM Plex Sans", size: 7pt, lang: "pt", region: "br", hyphenate: false)
 #set par(leading: 0.35em, spacing: 0pt, justify: false)
 
-#let banner-height = if canceled or homologation { 5mm } else { 0mm }
+#let banner-height = (if canceled or homologation { 5mm } else { 0mm }) + (if notice != none { 5mm } else { 0mm })
 #let header-height = banner-height + 30mm + 9mm + 9mm
 #let stub-height = 26mm
 #let top-margin = 5mm + header-height + 1.5mm
@@ -137,27 +149,35 @@
 
   block(width: 100%, height: header-height, breakable: false, {
     if banner.len() > 0 {
-      block(width: 100%, height: banner-height, fill: if canceled { rgb("#b00020") } else { rgb("#333333") }, align(center + horizon, text(size: 7.5pt, weight: "bold", fill: white, banner.join(" · "))))
+      block(width: 100%, height: 5mm, fill: if canceled { rgb("#b00020") } else { rgb("#333333") }, align(center + horizon, text(size: 7.5pt, weight: "bold", fill: white, banner.join(" · "))))
+    }
+    if notice != none {
+      block(width: 100%, height: 5mm, fill: rgb("#8a4b00"), align(center + horizon, text(size: 6.8pt, weight: "bold", fill: white, notice)))
     }
     grid(
       columns: (80mm, 34mm, 86mm),
       rows: 30mm,
       stroke: rule,
       // emitter
-      block(width: 100%, height: 100%, inset: 1.5mm, align(center + horizon, {
-        text(size: 9.5pt, weight: "bold", t(g(emitter, "name")))
-        linebreak()
-        set text(size: 7pt)
-        t(g(address, "street"))
-        linebreak()
-        join((g(address, "district"), if g(address, "zip") != none { "CEP " + g(address, "zip") }), " - ")
-        linebreak()
-        join((g(address, "city"), g(address, "state")), " - ")
-        if g(emitter, "phone") != none {
+      block(width: 100%, height: 100%, inset: 1.5mm, {
+        let identity = align(center + horizon, {
+          text(size: 9.5pt, weight: "bold", t(g(emitter, "name")))
           linebreak()
-          [Fone: #g(emitter, "phone")]
+          set text(size: 7pt)
+          t(g(address, "street"))
+          linebreak()
+          join((g(address, "district"), if g(address, "zip") != none { "CEP " + g(address, "zip") }), " - ")
+          linebreak()
+          join((g(address, "city"), g(address, "state")), " - ")
+          if g(emitter, "phone") != none {
+            linebreak()
+            [Fone: #g(emitter, "phone")]
+          }
+        })
+        if logo == none { identity } else {
+          grid(columns: (22mm, 1fr), column-gutter: 1.5mm, rows: 100%, align(center + horizon, logo-image(22mm, 22mm)), identity)
         }
-      })),
+      }),
       // DANFE
       block(width: 100%, height: 100%, inset: 1.2mm, align(center, {
         text(size: 13pt, weight: "bold")[DANFE]
@@ -194,7 +214,7 @@
       (116mm, 84mm),
       9mm,
       cell("Natureza da operação", g(d, "operation_nature")),
-      cell("Protocolo de autorização de uso", g(d, "protocol", "text"), align: center),
+      cell(if epec { "Registro do EPEC / protocolo de autorização de uso" } else { "Protocolo de autorização de uso" }, g(d, "protocol", "text"), align: center),
     )
     fields(
       (1fr, 1fr, 1fr),
@@ -457,6 +477,10 @@
       linebreak()
       text(size: 6.5pt, {
         t(g(extra, "taxpayer"))
+        if notice != none and d.contingency != none {
+          linebreak()
+          join((if d.contingency.entered_at != none { "Entrada em contingência: " + d.contingency.entered_at }, if d.contingency.reason != none { "Justificativa: " + d.contingency.reason }), " - ")
+        }
         if homologation {
           linebreak()
           [NF-e emitida em ambiente de homologação - SEM VALOR FISCAL]

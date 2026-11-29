@@ -12,6 +12,7 @@ defmodule SefazDanfe.Nfe.Data do
   `opts` takes `:canceled` (default `false`): the DANFE of a cancelled NF-e says so.
   """
 
+  alias SefazDanfe.Contingency
   alias SefazDanfe.Format
   alias SefazNfe.Builder
 
@@ -56,6 +57,8 @@ defmodule SefazDanfe.Nfe.Data do
       "issued_at" => Format.datetime(ide[:dh_emi]),
       "departure_on" => Format.date(ide[:dh_saida_ent]),
       "departure_time" => Format.time(ide[:dh_saida_ent]),
+      "emission_type" => Contingency.emission_type(ide),
+      "contingency" => Contingency.build(:nfe, ide),
       "protocol" => protocol(protocol),
       "emitter" => emitter(nfe[:emit]),
       "recipient" => recipient(nfe[:dest]),

@@ -38,13 +38,42 @@ data["number"]
 #=> "000.001.001"
 ```
 
-The document is recognised from the XML. Options:
+The document is recognised from the XML. Options (one that does not apply to the document is
+ignored):
 
-  * `canceled: true` - the NF-e or NFC-e was canceled (event 110111): the PDF says so;
-  * `closed: true` - the MDF-e was closed: the PDF says so.
+| Option      | Values                                  | Default | What it does                                                            |
+| ----------- | --------------------------------------- | ------- | ----------------------------------------------------------------------- |
+| `:canceled` | `true` / `false`                        | `false` | The NF-e or NFC-e was canceled (event 110111): the PDF says so.         |
+| `:closed`   | `true` / `false`                        | `false` | The MDF-e was closed: the PDF says so.                                  |
+| `:logo`     | `{:png, binary}` / `{:svg, binary}`     | `nil`   | The emitter's logo, in a fixed box of the DANFE (portrait), DANFE NFC-e, DACTE and DAMDFE. |
+| `:paper`    | `:mm80` / `:mm58`                       | `:mm80` | The width of the DANFE NFC-e receipt.                                   |
+
+```elixir
+SefazDanfe.render(xml, logo: {:png, File.read!("logo.png")})
+SefazDanfe.render(nfce_xml, paper: :mm58)
+```
+
+The logo's format is named, not guessed, and its bytes are checked against it; it reaches Typst as a
+virtual file, never as markup.
+
+### Contingency notices
+
+The notice comes from the `tpEmis` of the XML (the entry time, `dhCont`, and the reason, `xJust`,
+are printed with it when the XML has them). `SefazDanfe.data/2` exposes `"emission_type"` and
+`"contingency"` (`nil` for a normal emission, else `%{"mode", "entered_at", "reason"}`).
+
+| Document | `tpEmis`            | Printed                                                                          |
+| -------- | ------------------- | -------------------------------------------------------------------------------- |
+| NF-e     | 2 (FS-IA), 5 (FS-DA) | "DANFE EM CONTINGÊNCIA - IMPRESSO EM DECORRÊNCIA DE PROBLEMAS TÉCNICOS"          |
+| NF-e     | 4 (EPEC)            | "DANFE impresso em contingência - EPEC regularmente recebido pela Receita Federal do Brasil" |
+| NF-e     | 6, 7 (SVC-AN/RS)    | as a normal emission, protocol included                                          |
+| NFC-e    | 9 (offline)         | "EMITIDA EM CONTINGÊNCIA" and "Pendente de autorização" (until it has a protocol); the QR code still prints |
+| CT-e     | 5 (FS-DA), 4 (EPEC) | the DACTE equivalents of the NF-e notices; SVC (7, 8) as normal                  |
+| MDF-e    | 2                   | "DAMDFE EM CONTINGÊNCIA - IMPRESSO EM DECORRÊNCIA DE PROBLEMAS TÉCNICOS"         |
 
 Errors are tagged tuples: `{:error, :unsupported_document}`, `{:error, {:unreadable, reason}}`,
-`{:error, {:invalid_options, reason}}`, `{:error, {:typst, reason}}`.
+`{:error, {:invalid_options, reason}}` (an unknown option, or a value an option does not take:
+`{:logo, reason}`, `{:paper, value}`, `{:not_a_boolean, key}`), `{:error, {:typst, reason}}`.
 
 `SefazDanfe.render/2` is a telemetry span on `[:sefaz_danfe, :render]` with
 `%{type: :nfe | :nfce | :cte | :mdfe}` in its metadata.
