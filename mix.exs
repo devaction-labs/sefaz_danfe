@@ -25,7 +25,29 @@ defmodule SefazDanfe.MixProject do
       dialyzer: [plt_add_apps: [:mix]],
       docs: [
         main: "readme",
-        extras: ["README.md", "CHANGELOG.md", "LICENSE"],
+        extras: [
+          "README.md",
+          "guides/layouts.md",
+          "CHANGELOG.md",
+          {"LICENSE", [title: "License"]}
+        ],
+        assets: %{"guides/images" => "images"},
+        groups_for_extras: [Guides: ["guides/layouts.md"]],
+        groups_for_modules: [
+          "Public API": [SefazDanfe, SefazDanfe.Contingency, SefazDanfe.ContingencyCode],
+          Data: [
+            SefazDanfe.Nfe.Data,
+            SefazDanfe.Nfce.Data,
+            SefazDanfe.Cte.Data,
+            SefazDanfe.Mdfe.Data
+          ],
+          Internals: [
+            SefazDanfe.Renderer,
+            SefazDanfe.Barcode,
+            SefazDanfe.QrCode,
+            SefazDanfe.Format
+          ]
+        ],
         source_ref: "v#{@version}"
       ],
       aliases: aliases()

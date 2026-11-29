@@ -1,13 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.1.0 - 2026-11-29
 
-### Added
+### Features
 
 - `SefazDanfe.render/2` and `SefazDanfe.data/2`: DANFE (NF-e 55), DANFE NFC-e (65), DACTE
   (CT-e 57 and CT-e OS 67) and DAMDFE (MDF-e 58) from the authorized XML, extracted from the
   TaxDoc application. The document is detected from the XML; the options are `:canceled` and
   `:closed`.
+- DANFE of the NF-e with canhoto, access key (CODE-128C), protocol, items with lot and
+  `infAdProd`, ISSQN, the IBS, CBS and IS totals of the tax reform, several sheets ("Folha N/M")
+  with the header and titles repeated, and the additional data at the foot of the last sheet.
+- "SEM VALOR FISCAL" in homologation and "CANCELADA" for a canceled NF-e or NFC-e; `:closed`
+  marks a closed MDF-e.
+- DANFE NFC-e (80 mm) with the QR code 2.00.
 - Contingency notices by `tpEmis`, checked against the official manuals (MOC 7.0 Anexo II and III,
   DACTE and DAMDFE MOC 3.00a, NT 2026.004; sources in the docs of `SefazDanfe.Contingency`):
   - NF-e FS-IA/FS-DA: "DANFE EM CONTINGÊNCIA - IMPRESSO EM DECORRÊNCIA DE PROBLEMAS TÉCNICOS" and
@@ -36,8 +42,14 @@
   `SefazDanfe.data/2` carries `print_type`. The landscape DANFE also carries the contingency
   notices and the logo.
 - Telemetry span `[:sefaz_danfe, :render]`.
+- Golden tests (`test/golden`): the text and a 50 dpi raster of 18 renders (every layout, multi
+  sheet, canceled, homologation, contingency, logo), plus the decoding of the CODE-128 and QR
+  codes of the PDFs with `zbarimg` at 300 dpi. `GOLDEN_UPDATE=1 mix test test/golden` rewrites the
+  expected files.
+- Guide `guides/layouts.md` with a preview and the call of each layout, and
+  `scripts/previews.exs` that regenerates the previews.
+- IBM Plex Sans (OFL 1.1) bundled in `priv/fonts`; no font is read from the system.
 
-### Changed
+### Dependencies
 
-- `{:error, {:invalid_options, :not_a_boolean}}` is now `{:invalid_options, {:not_a_boolean, key}}`.
-- `sefaz_nfe` is `~> 0.4.3 or ~> 0.5.0`.
+- `sefaz_nfe` `~> 0.4.3 or ~> 0.5.0`, `typst` `== 0.4.5`, `telemetry`, `decimal`.

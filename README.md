@@ -11,6 +11,10 @@ browser):
 | `cteProc` / `CTe` (57), `cteOSProc` / `CTeOS` (67) | DACTE             |
 | `mdfeProc` / `MDFe`                              | DAMDFE              |
 
+![DANFE, portrait](https://raw.githubusercontent.com/devaction-labs/sefaz_danfe/main/guides/images/danfe-portrait.png)
+
+Every layout, with its preview and the call that draws it, is in the [Layouts guide](guides/layouts.md).
+
 The XML is read with the parser of [`sefaz_nfe`](https://github.com/devaction-labs/sefaz_nfe).
 Nothing here talks to the SEFAZ, a database or a web framework.
 
@@ -23,6 +27,12 @@ def deps do
   ]
 end
 ```
+
+## Requirements
+
+Elixir 1.20 or later. [Typst](https://typst.app) comes as a precompiled NIF (the `typst` package),
+so there is nothing to install on the machine: no Rust toolchain, no external binary. The fonts are
+bundled (see [Fonts](#fonts)).
 
 ## Usage
 
@@ -84,7 +94,7 @@ Errors are tagged tuples: `{:error, :unsupported_document}`, `{:error, {:unreada
 ## Fonts
 
 The package ships IBM Plex Sans (Regular, Bold and Condensed), licensed under the SIL Open Font
-License 1.1: see `priv/fonts/OFL.txt`. They are loaded from the package's `priv` directory; nothing
+License (OFL) 1.1: see `priv/fonts/OFL.txt`. They are loaded from the package's `priv` directory; nothing
 is downloaded at run time.
 
 ## License

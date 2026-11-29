@@ -1,0 +1,45 @@
+== 1 ==
+EMITIDA EM AMBIENTE DE HOMOLOGAÇÃO - SEM VALOR FISCAL
+EMPRESA TESTE LTDA
+CNPJ: 11.222.333/0013-47
+· IE: 110042490114
+RUA TESTE, 100 - CENTRO - SAO PAULO - SP
+Fone: (11) 3333-4444
+DANFE NFC-e - Documento Auxiliar da
+Nota Fiscal de Consumidor Eletrônica
+Não permite aproveitamento de crédito de ICMS
+CÓD.
+DESCRIÇÃO
+QTDE
+V. UNIT.
+V. TOTAL
+CAN-AZ-001
+NOTA FISCAL
+EMITIDA EM
+AMBIENTE DE
+HOMOLOGACAO -
+SEM VALOR FISCAL
+2,00 UN
+2,50
+5,00
+Qtde. total de itens
+E)(Sã1)1d)c)ã19é
+5,00
+FORMA DE PAGAMENTO
+VALOR PAGO R$
+Cartão de Crédito
+3,00
+Dinheiro
+5,00
+Troco R$
+3,00
+Consulte pela Chave de Acesso em
+https://www.homologacao.nfce.fazenda.sp.gov.br/NFCeConsultaPublica
+CHAVE DE ACESSO
+3526 1111 2223 3300 1347 6500 1000 0000 0110 0806 5257
+CONSUMIDOR
+CPF: 111.444.777-35
+NFC-e nº 000.000.001 Série 001
+Emissão 29/11/2026 12:47:50
+Protocolo de autorização: 135260000012345
+Data de autorização: 13/10/2026 10:00:05
