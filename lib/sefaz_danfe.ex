@@ -1,0 +1,140 @@
+defmodule SefazDanfe do
+  @moduledoc """
+  The printed auxiliary documents of the Brazilian electronic fiscal documents, drawn from the
+  authorized XML: the DANFE of an NF-e (model 55), the DANFE NFC-e (model 65), the DACTE of a CT-e
+  (57) or CT-e OS (67) and the DAMDFE of an MDF-e (58).
+
+  The XML is read with the parser of `sefaz_nfe`. The document is recognised from the XML itself:
+
+  | XML                                        | Document        |
+  | ------------------------------------------ | --------------- |
+  | `nfeProc` / `NFe` with `mod` 55            | DANFE           |
+  | `nfeProc` / `NFe` with `mod` 65            | DANFE NFC-e     |
+  | `cteProc` / `CTe` (57), `cteOSProc` / `CTeOS` (67) | DACTE   |
+  | `mdfeProc` / `MDFe`                        | DAMDFE          |
+
+      {:ok, pdf} = SefazDanfe.render(File.read!("nfe-proc.xml"))
+      File.write!("danfe.pdf", pdf)
+
+      {:ok, data} = SefazDanfe.data(File.read!("nfe-proc.xml"))
+      data["number"]
+      #=> "000.001.001"
+
+  ## Options
+
+    * `:canceled` - the NF-e or NFC-e is canceled (event 110111): the PDF says so. Default `false`.
+    * `:closed` - the MDF-e is closed (encerrado): the PDF says so. Default `false`.
+
+  An option that does not apply to the document is accepted and ignored.
+
+  ## Errors
+
+    * `{:error, :unsupported_document}` - the XML is not one of the documents above;
+    * `{:error, {:invalid_options, reason}}` - an unknown option or a value that is not a boolean;
+    * `{:error, {:unreadable, reason}}` - the XML cannot be parsed;
+    * `{:error, :no_access_key}`, `{:error, {:barcode, reason}}`, `{:error, {:qr_code, reason}}` -
+      the document has no usable access key or QR text;
+    * `{:error, {:typst, reason}}` - Typst could not compile the layout.
+
+  ## Telemetry
+
+  `render/2` is a `:telemetry.span/3` on `[:sefaz_danfe, :render]`: the `:start` and `:stop` events
+  (and `:exception`) carry `%{type: :nfe | :nfce | :cte | :mdfe}`. The `:stop` metadata also has
+  `result: :ok | :error`. A document that is not supported emits nothing.
+  """
+
+  alias SefazDanfe.Cte
+  alias SefazDanfe.Mdfe
+  alias SefazDanfe.Nfce
+  alias SefazDanfe.Nfe
+  alias SefazDanfe.Renderer
+
+  @type type :: Renderer.type()
+  @type reason :: :unsupported_document | {:unreadable, term()} | term()
+
+  @root ~r/<(?:[\w.-]+:)?(nfeProc|NFe|cteProc|CTe|cteOSProc|CTeOS|mdfeProc|MDFe)[\s>\/]/
+  @model ~r/<(?:[\w.-]+:)?mod>\s*(\d+)\s*</
+
+  @doc """
+  The PDF of the document in `xml`, or `{:error, reason}`. See the module documentation for the
+  options and the errors.
+  """
+  @spec render(String.t(), keyword()) :: {:ok, binary()} | {:error, reason()}
+  def render(xml, opts \\ []) when is_binary(xml) do
+    with {:ok, opts} <- validate(opts),
+         {:ok, type, model} <- detect(xml) do
+      :telemetry.span([:sefaz_danfe, :render], %{type: type}, fn ->
+        result = do_render(type, model, xml, opts)
+        {result, %{type: type, result: if(match?({:ok, _}, result), do: :ok, else: :error)}}
+      end)
+    end
+  end
+
+  @doc """
+  The data of the document in `xml`: a map with string keys, every value presented the Brazilian
+  way and `nil` when the XML does not have it; what the PDF is drawn from.
+  """
+  @spec data(String.t(), keyword()) :: {:ok, map()} | {:error, reason()}
+  def data(xml, opts \\ []) when is_binary(xml) do
+    with {:ok, opts} <- validate(opts),
+         {:ok, type, model} <- detect(xml) do
+      read(type, model, xml, opts)
+    end
+  end
+
+  defp do_render(type, model, xml, opts) do
+    with {:ok, data} <- read(type, model, xml, opts) do
+      Renderer.render(type, data)
+    end
+  end
+
+  defp read(:nfe, _model, xml, opts),
+    do: unreadable(Nfe.Data.from_xml(xml, canceled: opts[:canceled]))
+
+  defp read(:nfce, _model, xml, opts),
+    do: unreadable(Nfce.Data.from_xml(xml, canceled: opts[:canceled]))
+
+  defp read(:cte, model, xml, _opts), do: unreadable(Cte.Data.from_xml(xml, model))
+
+  defp read(:mdfe, _model, xml, opts),
+    do: unreadable(Mdfe.Data.from_xml(xml, closed: opts[:closed]))
+
+  defp unreadable({:ok, data}), do: {:ok, data}
+  defp unreadable({:error, reason}), do: {:error, {:unreadable, reason}}
+
+  defp validate(opts) when is_list(opts) do
+    with true <- Keyword.keyword?(opts),
+         {:ok, opts} <- Keyword.validate(opts, canceled: false, closed: false) do
+      booleans(opts)
+    else
+      false -> {:error, {:invalid_options, :not_a_keyword_list}}
+      {:error, unknown} -> {:error, {:invalid_options, {:unknown, unknown}}}
+    end
+  end
+
+  defp validate(_opts), do: {:error, {:invalid_options, :not_a_keyword_list}}
+
+  defp booleans(opts) do
+    if Enum.all?(opts, fn {_key, value} -> is_boolean(value) end),
+      do: {:ok, opts},
+      else: {:error, {:invalid_options, :not_a_boolean}}
+  end
+
+  defp detect(xml) do
+    case Regex.run(@root, xml, capture: :all_but_first) do
+      [root] when root in ["nfeProc", "NFe"] -> by_model(xml)
+      [root] when root in ["cteProc", "CTe"] -> {:ok, :cte, 57}
+      [root] when root in ["cteOSProc", "CTeOS"] -> {:ok, :cte, 67}
+      [root] when root in ["mdfeProc", "MDFe"] -> {:ok, :mdfe, 58}
+      _other -> {:error, :unsupported_document}
+    end
+  end
+
+  defp by_model(xml) do
+    case Regex.run(@model, xml, capture: :all_but_first) do
+      ["55"] -> {:ok, :nfe, 55}
+      ["65"] -> {:ok, :nfce, 65}
+      _other -> {:error, :unsupported_document}
+    end
+  end
+end

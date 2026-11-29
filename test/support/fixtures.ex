@@ -1,0 +1,118 @@
+defmodule SefazDanfe.Test.Fixtures do
+  @moduledoc false
+
+  alias SefazNfe.Builder
+
+  @dir Path.expand("../fixtures/xml", __DIR__)
+
+  @doc """
+  The `nfeProc` of an NF-e with `items` items (default 1), with duplicatas and a carrier.
+
+  Options: `:environment` (1 or 2, default 2), `:with_protocol` (default `true`), `:reform`
+  (default `true`: the IBS/CBS and IS totals), `:info` (the `infCpl`), `:services` (adds the
+  ISSQN total), `:code` (the product code of every item) and `:number`.
+  """
+  @spec proc_xml(keyword()) :: String.t()
+  def proc_xml(opts \\ []) do
+    {nfe, key} = nfe(opts)
+    {:ok, %{xml: xml}} = Builder.build_nfe(nfe)
+
+    if Keyword.get(opts, :with_protocol, true) do
+      wrap(xml, key, nfe.ide.tp_amb)
+    else
+      ~s(<?xml version="1.0" encoding="UTF-8"?>) <> xml
+    end
+  end
+
+  @doc "The names of the static `nfeProc` fixtures (`test/fixtures/xml/nfe/NAME.xml`)."
+  @spec nfe_names() :: [String.t()]
+  def nfe_names do
+    @dir |> Path.join("nfe/*.xml") |> Path.wildcard() |> Enum.map(&Path.basename(&1, ".xml"))
+  end
+
+  @doc "The static XML `NAME.xml` of the fixture directory `kind` (`nfe`, `nfce`, `cte`, `mdfe`)."
+  @spec xml(String.t(), String.t()) :: String.t()
+  def xml(kind, name), do: @dir |> Path.join("#{kind}/#{name}.xml") |> File.read!()
+
+  defp wrap(xml, key, environment) do
+    protocol =
+      ~s(<protNFe versao="4.00"><infProt><tpAmb>#{environment}</tpAmb><verAplic>SP_NFE_PL_009_V4</verAplic>) <>
+        ~s(<chNFe>#{key}</chNFe><dhRecbto>2026-10-13T10:00:05-03:00</dhRecbto><nProt>135260000012345</nProt>) <>
+        ~s(<digVal>abc=</digVal><cStat>100</cStat><xMotivo>Autorizado o uso da NF-e</xMotivo></infProt></protNFe>)
+
+    ~s(<?xml version="1.0" encoding="UTF-8"?><nfeProc xmlns="http://www.portalfiscal.inf.br/nfe" versao="4.00">) <>
+      xml <> protocol <> "</nfeProc>"
+  end
+
+  @doc "The layout map (`infNFe`) of that NF-e and its access key."
+  @spec nfe(keyword()) :: {map(), String.t()}
+  def nfe(opts \\ []) do
+    count = Keyword.get(opts, :items, 1)
+
+    {:ok, %{nfe: base}} =
+      @dir |> Path.join("base-layout.xml") |> File.read!() |> Builder.parse_nfe()
+
+    template = hd(base.det)
+
+    det =
+      for n <- 1..count do
+        put_in(template, [:prod, :c_prod], code(opts, n))
+        |> put_in([:prod, :x_prod], "Caneta esferográfica azul modelo #{n}")
+        |> Map.delete(:n_item)
+      end
+
+    det = Enum.map(det, &with_info/1)
+    amount = Decimal.mult(Decimal.new("252.00"), count)
+
+    nfe =
+      base
+      |> Map.delete(:id)
+      |> update_in([:ide], &Map.delete(&1, :c_dv))
+      |> Map.put(:det, det)
+      |> put_in([:ide, :tp_amb], to_string(Keyword.get(opts, :environment, 2)))
+      |> put_in([:ide, :n_nf], to_string(Keyword.get(opts, :number, 1001)))
+      |> put_in([:total, :icms_tot, :v_nf], dec(amount))
+      |> put_in([:total, :icms_tot, :v_prod], dec(Decimal.mult(Decimal.new("250.00"), count)))
+      |> put_in([:total, :v_nf_tot], dec(amount))
+      |> Map.put(:cobr, %{
+        fat: %{n_fat: "001", v_orig: dec(amount), v_liq: dec(amount)},
+        dup: [
+          %{n_dup: "001", d_venc: "2026-11-13", v_dup: "126.00"},
+          %{n_dup: "002", d_venc: "2026-12-13", v_dup: "126.00"}
+        ]
+      })
+      |> put_in([:inf_adic, :inf_cpl], Keyword.get(opts, :info, base.inf_adic.inf_cpl))
+      |> reform(Keyword.get(opts, :reform, true))
+      |> services(Keyword.get(opts, :services, false))
+
+    {:ok, %{access_key: key}} = Builder.build_nfe(nfe)
+    {Map.put(nfe, :id, "NFe" <> key), key}
+  end
+
+  defp code(opts, n),
+    do: Keyword.get(opts, :code, "PROD-#{String.pad_leading("#{n}", 4, "0")}")
+
+  defp with_info(%{prod: %{x_prod: "Caneta esferográfica azul modelo 2"}} = det),
+    do: Map.put(det, :inf_ad_prod, "Lote 77 validade 12/2027")
+
+  defp with_info(det), do: det
+
+  defp reform(nfe, true), do: put_in(nfe, [:total, :is_tot], %{v_is: "1.50"})
+
+  defp reform(nfe, false),
+    do: update_in(nfe, [:total], &(&1 |> Map.delete(:ibs_cbs_tot) |> Map.delete(:v_nf_tot)))
+
+  defp services(nfe, true),
+    do:
+      put_in(nfe, [:total, :issqn_tot], %{
+        v_serv: "500.00",
+        v_bc: "500.00",
+        v_iss: "25.00",
+        d_compet: "2026-10-13"
+      })
+      |> put_in([:emit, :im], "55555")
+
+  defp services(nfe, false), do: nfe
+
+  defp dec(decimal), do: decimal |> Decimal.round(2) |> Decimal.to_string(:normal)
+end
