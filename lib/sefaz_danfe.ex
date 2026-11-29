@@ -29,6 +29,10 @@ defmodule SefazDanfe do
       NFC-e, DACTE and DAMDFE inside a fixed box, scaled to fit without distortion. Default `nil`
       (no logo).
     * `:paper` - the width of the DANFE NFC-e receipt: `:mm80` (default) or `:mm58`.
+    * `:orientation` - the page of the DANFE of an NF-e (model 55): `:portrait`, `:landscape` or
+      `:auto` (the default), which follows the `tpImp` of the XML (2 is landscape, anything else
+      is portrait). The landscape DANFE has the canhoto on the left, vertical, as the MOC
+      (Anexo II) lays it out. Ignored for the other documents.
 
   An option that does not apply to the document is accepted and ignored.
 
@@ -37,7 +41,7 @@ defmodule SefazDanfe do
     * `{:error, :unsupported_document}` - the XML is not one of the documents above;
     * `{:error, {:invalid_options, reason}}` - an unknown option or a value the option does not accept
       (`{:invalid_options, {:logo, reason}}`, `{:invalid_options, {:paper, value}}`,
-      `{:invalid_options, {:not_a_boolean, key}}`);
+      `{:invalid_options, {:orientation, value}}`, `{:invalid_options, {:not_a_boolean, key}}`);
     * `{:error, {:unreadable, reason}}` - the XML cannot be parsed;
     * `{:error, :no_access_key}`, `{:error, {:barcode, reason}}`, `{:error, {:qr_code, reason}}` -
       the document has no usable access key or QR text;
@@ -60,9 +64,9 @@ defmodule SefazDanfe do
   @type reason :: :unsupported_document | {:unreadable, term()} | term()
 
   # The options that shape the drawing (Renderer), as opposed to the ones that shape the data.
-  @render_options [:logo, :paper]
+  @render_options [:logo, :paper, :orientation]
 
-  @defaults [canceled: false, closed: false, logo: nil, paper: :mm80]
+  @defaults [canceled: false, closed: false, logo: nil, paper: :mm80, orientation: :auto]
 
   @root ~r/<(?:[\w.-]+:)?(nfeProc|NFe|cteProc|CTe|cteOSProc|CTeOS|mdfeProc|MDFe)[\s>\/]/
   @model ~r/<(?:[\w.-]+:)?mod>\s*(\d+)\s*</
@@ -96,9 +100,20 @@ defmodule SefazDanfe do
 
   defp do_render(type, model, xml, opts) do
     with {:ok, data} <- read(type, model, xml, opts) do
-      Renderer.render(type, data, Keyword.take(opts, @render_options))
+      render_opts =
+        opts
+        |> Keyword.take(@render_options)
+        |> Keyword.put(:orientation, orientation(type, data, opts[:orientation]))
+
+      Renderer.render(type, data, render_opts)
     end
   end
+
+  defp orientation(:nfe, data, :auto),
+    do: if(data["print_type"] == 2, do: :landscape, else: :portrait)
+
+  defp orientation(:nfe, _data, orientation), do: orientation
+  defp orientation(_type, _data, _orientation), do: :portrait
 
   defp read(:nfe, _model, xml, opts),
     do: unreadable(Nfe.Data.from_xml(xml, canceled: opts[:canceled]))
@@ -147,6 +162,11 @@ defmodule SefazDanfe do
 
   defp check(:paper, paper) when paper in [:mm80, :mm58], do: :ok
   defp check(:paper, paper), do: {:error, {:paper, paper}}
+
+  defp check(:orientation, orientation) when orientation in [:auto, :portrait, :landscape],
+    do: :ok
+
+  defp check(:orientation, orientation), do: {:error, {:orientation, orientation}}
 
   defp detect(xml) do
     case Regex.run(@root, xml, capture: :all_but_first) do

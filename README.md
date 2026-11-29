@@ -6,7 +6,7 @@ browser):
 
 | XML                                              | Document            |
 | ------------------------------------------------ | ------------------- |
-| `nfeProc` / `NFe`, model 55                      | DANFE (portrait)    |
+| `nfeProc` / `NFe`, model 55                      | DANFE (portrait or landscape) |
 | `nfeProc` / `NFe`, model 65                      | DANFE NFC-e (80 mm) |
 | `cteProc` / `CTe` (57), `cteOSProc` / `CTeOS` (67) | DACTE             |
 | `mdfeProc` / `MDFe`                              | DAMDFE              |
@@ -45,8 +45,9 @@ ignored):
 | ----------- | --------------------------------------- | ------- | ----------------------------------------------------------------------- |
 | `:canceled` | `true` / `false`                        | `false` | The NF-e or NFC-e was canceled (event 110111): the PDF says so.         |
 | `:closed`   | `true` / `false`                        | `false` | The MDF-e was closed: the PDF says so.                                  |
-| `:logo`     | `{:png, binary}` / `{:svg, binary}`     | `nil`   | The emitter's logo, in a fixed box of the DANFE (portrait), DANFE NFC-e, DACTE and DAMDFE. |
+| `:logo`     | `{:png, binary}` / `{:svg, binary}`     | `nil`   | The emitter's logo, in a fixed box of the DANFE (portrait and landscape), DANFE NFC-e, DACTE and DAMDFE. |
 | `:paper`    | `:mm80` / `:mm58`                       | `:mm80` | The width of the DANFE NFC-e receipt.                                   |
+| `:orientation` | `:auto` / `:portrait` / `:landscape` | `:auto` | The page of the DANFE of an NF-e: `:auto` follows the `tpImp` of the XML (2 is landscape, A4 on its side with the vertical canhoto). Ignored for the other documents. |
 
 ```elixir
 SefazDanfe.render(xml, logo: {:png, File.read!("logo.png")})
@@ -73,7 +74,7 @@ are printed with it when the XML has them). `SefazDanfe.data/2` exposes `"emissi
 
 Errors are tagged tuples: `{:error, :unsupported_document}`, `{:error, {:unreadable, reason}}`,
 `{:error, {:invalid_options, reason}}` (an unknown option, or a value an option does not take:
-`{:logo, reason}`, `{:paper, value}`, `{:not_a_boolean, key}`), `{:error, {:typst, reason}}`.
+`{:logo, reason}`, `{:paper, value}`, `{:orientation, value}`, `{:not_a_boolean, key}`), `{:error, {:typst, reason}}`.
 
 `SefazDanfe.render/2` is a telemetry span on `[:sefaz_danfe, :render]` with
 `%{type: :nfe | :nfce | :cte | :mdfe}` in its metadata.

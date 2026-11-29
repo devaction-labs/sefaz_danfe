@@ -52,6 +52,7 @@ defmodule SefazDanfe.Nfe.Data do
       "series" => Format.series(ide[:serie]),
       "number" => Format.number(ide[:n_nf]),
       "operation_type" => integer(ide[:tp_nf]),
+      "print_type" => integer(ide[:tp_imp]),
       "operation_nature" => ide[:nat_op],
       "issued_on" => Format.date(ide[:dh_emi]),
       "issued_at" => Format.datetime(ide[:dh_emi]),
