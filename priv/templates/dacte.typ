@@ -13,12 +13,15 @@
 #let logo = doc.at("logo", default: none)
 #let logo-image(width, height) = image(read("logo", encoding: none), format: logo, width: width, height: height, fit: "contain")
 
-// DACTE manual: the contingency notice by tpEmis (5 FS-DA, 4 EPEC); SVC (7, 8) prints as normal
+// DACTE manual (MOC 3.00a, Anexo II, 2.18.2): the contingency notice of the FS-DA (tpEmis 5) and its second
+// barcode "DADOS DO CT-E" (campo 1 below the access key, campo 2 in the protocol box). The manuals define no
+// text for the EPEC (4), and the SVC (7, 8) and the offline (2) print as normal; the dhCont / xJust line of
+// the observations prints in every contingency.
 #let notice = if d.emission_type == 5 {
   "DACTE EM CONTINGÊNCIA - IMPRESSO EM DECORRÊNCIA DE PROBLEMAS TÉCNICOS"
-} else if d.emission_type == 4 {
-  "DACTE impresso em contingência - EPEC regularmente recebido pela Receita Federal do Brasil"
 } else { none }
+#let code = d.at("contingency_code", default: none)
+#let code-bars = doc.at("contingency_barcode", default: none)
 
 // ---------------------------------------------------------------------------------------------
 // helpers
@@ -93,6 +96,15 @@
   })
 }
 
+#let code-barcode() = {
+  let modules = code-bars.modules
+  block(width: (modules + 20) * module, height: 8mm, breakable: false, {
+    for bar in code-bars.bars {
+      place(top + left, dx: (bar.at(0) + 10) * module, rect(width: bar.at(1) * module, height: 100%, fill: black, stroke: none))
+    }
+  })
+}
+
 #let party-block(label, party, width: 100%) = block(width: width, height: 100%, inset: (x: 1.1mm, y: 0.7mm), {
   text(size: label-size, upper(label))
   linebreak()
@@ -160,7 +172,11 @@
         block(width: 100%, align(center, text(size: 7pt, weight: "bold", t(d.access_key_formatted))))
       })
       v(0.6mm)
-      block(width: 100%, align(center, text(size: 5.5pt)[Consulta de autenticidade no portal nacional do CT-e \ www.cte.fazenda.gov.br/portal ou no site da Sefaz Autorizadora]))
+      if code != none and code-bars != none {
+        align(center, code-barcode())
+      } else {
+        block(width: 100%, align(center, text(size: 5.5pt)[Consulta de autenticidade no portal nacional do CT-e \ www.cte.fazenda.gov.br/portal ou no site da Sefaz Autorizadora]))
+      }
     }),
   )
   fields(
@@ -168,7 +184,11 @@
     9mm,
     cell("CFOP - Natureza da prestação", join((d.cfop, d.operation_nature), " - ")),
     cell("Tipo do serviço", d.service_type),
-    cell("Protocolo de autorização de uso", g(d, "protocol", "text"), align: center),
+    if code != none {
+      cell("Dados do CT-e", code.formatted, size: 6.2pt, align: center)
+    } else {
+      cell("Protocolo de autorização de uso", g(d, "protocol", "text"), align: center)
+    },
   )
   fields(
     (1fr, 1fr, 1fr),
@@ -299,7 +319,7 @@
       [#t(field.name): #t(field.text)]
     }
   }
-  if notice != none and d.contingency != none {
+  if d.contingency != none {
     linebreak()
     join((if d.contingency.entered_at != none { "Entrada em contingência: " + d.contingency.entered_at }, if d.contingency.reason != none { "Justificativa: " + d.contingency.reason }), " - ")
   }

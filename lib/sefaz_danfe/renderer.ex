@@ -43,7 +43,7 @@ defmodule SefazDanfe.Renderer do
 
   `opts` are the options that shape the drawing, already validated by `SefazDanfe`: `:logo`
   (`{:png | :svg, binary}`, a virtual file of the template), `:paper` (`:mm80` or `:mm58`, the
-  NFC-e receipt) and `:orientation` (`:portrait`, the default, or `:landscape`, which only applies
+  NFC-e receipt), `:copy` (`:consumer` or `:establishment`, the copy the NFC-e receipt is) and `:orientation` (`:portrait`, the default, or `:landscape`, which only applies
   to the DANFE of the NF-e: `:auto` is resolved by `SefazDanfe` from the `tpImp` and anything but
   `:landscape` draws the portrait).
 
@@ -86,7 +86,10 @@ defmodule SefazDanfe.Renderer do
 
   # What the templates read next to the data: the paper of the receipt and the logo's format.
   defp layout(opts) do
-    base = %{"paper" => opts |> Keyword.get(:paper, :mm80) |> Atom.to_string()}
+    base = %{
+      "paper" => opts |> Keyword.get(:paper, :mm80) |> Atom.to_string(),
+      "copy" => opts |> Keyword.get(:copy, :consumer) |> Atom.to_string()
+    }
 
     case Keyword.get(opts, :logo) do
       {format, _binary} -> Map.put(base, "logo", Atom.to_string(format))
@@ -116,11 +119,31 @@ defmodule SefazDanfe.Renderer do
 
   defp payload(type, key, data) do
     with {:ok, bars} <- barcode(key),
+         {:ok, extra} <- contingency_barcode(data["contingency_code"]),
          {:ok, qr} <- qr(if(type == :mdfe, do: data["qr_code"])) do
       barcode = %{"modules" => Barcode.modules(key), "bars" => bars}
-      {:ok, put_qr(%{key_of(type) => data, "barcode" => barcode}, type, qr)}
+
+      payload =
+        %{key_of(type) => data, "barcode" => barcode}
+        |> put_contingency_barcode(extra)
+        |> put_qr(type, qr)
+
+      {:ok, payload}
     end
   end
+
+  # The second barcode of the documents printed on the security form ("Dados da NF-e", "Dados do CT-e").
+  defp contingency_barcode(%{"digits" => digits}) do
+    case barcode(digits) do
+      {:ok, bars} -> {:ok, %{"modules" => Barcode.modules(digits), "bars" => bars}}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp contingency_barcode(_none), do: {:ok, nil}
+
+  defp put_contingency_barcode(payload, nil), do: payload
+  defp put_contingency_barcode(payload, extra), do: Map.put(payload, "contingency_barcode", extra)
 
   defp key_of(:nfe), do: "danfe"
   defp key_of(:cte), do: "dacte"

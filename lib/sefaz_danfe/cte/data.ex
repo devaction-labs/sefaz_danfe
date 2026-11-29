@@ -14,6 +14,7 @@ defmodule SefazDanfe.Cte.Data do
   """
 
   alias SefazDanfe.Contingency
+  alias SefazDanfe.ContingencyCode
   alias SefazDanfe.Format
   alias SefazNfe.Builder
 
@@ -90,6 +91,7 @@ defmodule SefazDanfe.Cte.Data do
       "destination" => place(ide[:x_mun_fim], ide[:uf_fim]),
       "emission_type" => Contingency.emission_type(ide),
       "contingency" => Contingency.build(:cte, ide),
+      "contingency_code" => contingency_code(cte, ide),
       "protocol" => protocol(protocol),
       "emitter" => emitter(cte[:emit]),
       "taker" => taker(cte, ide),
@@ -105,6 +107,29 @@ defmodule SefazDanfe.Cte.Data do
       "additional_info" => additional_info(cte[:compl])
     }
   end
+
+  # The second barcode "Dados do CT-e" (DACTE MOC 3.00a, 2.18.2): FS-DA (5) only. The party is the
+  # recipient, or the sender when the CT-e has no recipient (the manual says "destinatário ou remetente").
+  defp contingency_code(cte, ide) do
+    if ide[:tp_emis] == "5" do
+      party = cte[:dest] || cte[:rem] || %{}
+      address = party[:ender_dest] || party[:ender_reme] || %{}
+      icms = icms_group(get_in(cte, [:imp, :icms]))
+
+      ContingencyCode.build(%{
+        uf: address[:uf],
+        emission_type: Contingency.emission_type(ide),
+        tax_id: party[:cnpj] || party[:cpf],
+        amount: get_in(cte, [:v_prest, :v_t_prest]),
+        own_icms?: not is_nil(icms[:v_icms]),
+        st_icms?: not is_nil(icms[:v_icms_st_ret]),
+        issued_at: ide[:dh_emi]
+      })
+    end
+  end
+
+  defp icms_group(%{} = icms), do: icms |> Map.values() |> List.first(%{})
+  defp icms_group(_none), do: %{}
 
   defp access_key(cte, protocol) do
     case cte[:id] do

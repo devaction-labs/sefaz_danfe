@@ -13,6 +13,7 @@ defmodule SefazDanfe.Nfe.Data do
   """
 
   alias SefazDanfe.Contingency
+  alias SefazDanfe.ContingencyCode
   alias SefazDanfe.Format
   alias SefazNfe.Builder
 
@@ -60,6 +61,7 @@ defmodule SefazDanfe.Nfe.Data do
       "departure_time" => Format.time(ide[:dh_saida_ent]),
       "emission_type" => Contingency.emission_type(ide),
       "contingency" => Contingency.build(:nfe, ide),
+      "contingency_code" => contingency_code(nfe, ide),
       "protocol" => protocol(protocol),
       "emitter" => emitter(nfe[:emit]),
       "recipient" => recipient(nfe[:dest]),
@@ -70,6 +72,24 @@ defmodule SefazDanfe.Nfe.Data do
       "issqn" => issqn(nfe),
       "additional_info" => additional_info(nfe[:inf_adic])
     }
+  end
+
+  # The second barcode "Dados da NF-e" (MOC 7, Anexo II, 2.9.2): FS-IA (2) and FS-DA (5) only.
+  defp contingency_code(nfe, ide) do
+    if ide[:tp_emis] in ["2", "5"] do
+      dest = nfe[:dest] || %{}
+      icms = get_in(nfe, [:total, :icms_tot]) || %{}
+
+      ContingencyCode.build(%{
+        uf: get_in(dest, [:ender_dest, :uf]),
+        emission_type: Contingency.emission_type(ide),
+        tax_id: dest[:cnpj] || dest[:cpf],
+        amount: icms[:v_nf],
+        own_icms?: ContingencyCode.positive?(icms[:v_icms]),
+        st_icms?: ContingencyCode.positive?(icms[:v_st]),
+        issued_at: ide[:dh_emi]
+      })
+    end
   end
 
   defp access_key(nfe, protocol) do

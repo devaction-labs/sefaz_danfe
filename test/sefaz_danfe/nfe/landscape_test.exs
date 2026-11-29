@@ -176,6 +176,23 @@ defmodule SefazDanfe.Nfe.LandscapeTest do
       assert text =~ "Justificativa: Falha na conexao com a SEFAZ autorizadora"
     end
 
+    test "FS-DA prints the second barcode: DADOS DA NF-E in the protocol box, no consulta URL" do
+      xml = Fixtures.with_emission(landscape_nfe(), "5")
+
+      assert {:ok, %{"contingency_code" => %{"digits" => digits, "formatted" => formatted}}} =
+               SefazDanfe.data(xml)
+
+      assert String.length(digits) == 36
+
+      assert {:ok, pdf} = SefazDanfe.render(xml)
+      assert landscape?(pdf)
+      text = flat(pdf)
+      assert text =~ "DADOS DA NF-E"
+      assert text =~ formatted
+      refute text =~ "Consulta de autenticidade"
+      refute text =~ "135260000012345"
+    end
+
     test "EPEC prints the EPEC notice and labels the protocol box" do
       xml = Fixtures.with_emission(landscape_nfe(), "4")
 
@@ -184,9 +201,9 @@ defmodule SefazDanfe.Nfe.LandscapeTest do
       text = flat(pdf)
 
       assert text =~
-               "DANFE impresso em contingência - EPEC regularmente recebido pela Receita Federal do Brasil"
+               "DANFE impresso em contingência - EPEC regularmente recebida pela Receita Federal do Brasil"
 
-      assert text =~ "REGISTRO DO EPEC"
+      assert text =~ "PROTOCOLO DE AUTORIZAÇÃO DO EPEC"
       assert text =~ "135260000012345"
     end
 
@@ -194,7 +211,8 @@ defmodule SefazDanfe.Nfe.LandscapeTest do
       xml = Fixtures.with_emission(landscape_nfe(), "6")
 
       assert {:ok, pdf} = SefazDanfe.render(xml)
-      refute flat(pdf) =~ "CONTINGÊNCIA"
+      refute flat(pdf) =~ "IMPRESSO EM"
+      assert flat(pdf) =~ "Entrada em contingência: 13/10/2026 09:30:00"
     end
 
     test "draws a PNG logo in the emitter block" do

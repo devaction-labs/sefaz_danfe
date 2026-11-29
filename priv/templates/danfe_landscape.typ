@@ -18,11 +18,15 @@
 #let logo-image(width, height) = image(read("logo", encoding: none), format: logo, width: width, height: height, fit: "contain")
 
 // MOC Anexo II: the contingency notice by tpEmis (2 FS-IA and 5 FS-DA, 4 EPEC); SVC (6, 7) prints as normal
+// (the dhCont / xJust line of the additional data still prints). FS-IA and FS-DA also print the second
+// barcode "DADOS DA NF-E" (MOC 7 Anexo II 2.9.2): campo 1 below the access key, campo 2 in the protocol box.
+#let code = d.at("contingency_code", default: none)
+#let code-bars = doc.at("contingency_barcode", default: none)
 #let epec = d.emission_type == 4
 #let notice = if d.emission_type == 2 or d.emission_type == 5 {
   "DANFE EM CONTINGÊNCIA - IMPRESSO EM DECORRÊNCIA DE PROBLEMAS TÉCNICOS"
 } else if epec {
-  "DANFE impresso em contingência - EPEC regularmente recebido pela Receita Federal do Brasil"
+  "DANFE impresso em contingência - EPEC regularmente recebida pela Receita Federal do Brasil"
 } else { none }
 
 // ---------------------------------------------------------------------------------------------
@@ -142,6 +146,15 @@
   })
 }
 
+#let code-barcode() = {
+  let modules = code-bars.modules
+  block(width: (modules + 20) * module, height: 6.5mm, breakable: false, {
+    for bar in code-bars.bars {
+      place(top + left, dx: (bar.at(0) + 10) * module, rect(width: bar.at(1) * module, height: 100%, fill: black, stroke: none))
+    }
+  })
+}
+
 #let header-block() = {
   let emitter = g(d, "emitter")
   let address = g(emitter, "address")
@@ -207,14 +220,22 @@
           block(width: 100%, align(center, text(size: 7.5pt, weight: "bold", t(d.access_key_formatted))))
         })
         v(0.6mm)
-        block(width: 100%, align(center, text(size: 5.5pt)[Consulta de autenticidade no portal nacional da NF-e \ www.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora]))
+        if code != none and code-bars != none {
+          align(center, code-barcode())
+        } else {
+          block(width: 100%, align(center, text(size: 5.5pt)[Consulta de autenticidade no portal nacional da NF-e \ www.nfe.fazenda.gov.br/portal ou no site da Sefaz Autorizadora]))
+        }
       }),
     )
     fields(
       (3fr, 1fr),
       8mm,
       cell("Natureza da operação", g(d, "operation_nature")),
-      cell(if epec { "Registro do EPEC / protocolo de autorização de uso" } else { "Protocolo de autorização de uso" }, g(d, "protocol", "text"), align: center),
+      if code != none {
+        cell("Dados da NF-e", code.formatted, size: 5.6pt, align: center)
+      } else {
+        cell(if epec { "Protocolo de autorização do EPEC" } else { "Protocolo de autorização de uso" }, g(d, "protocol", "text"), align: center)
+      },
     )
     fields(
       (1fr, 1fr, 1fr),
@@ -476,7 +497,7 @@
       linebreak()
       text(size: 6.5pt, {
         t(g(extra, "taxpayer"))
-        if notice != none and d.contingency != none {
+        if d.contingency != none {
           linebreak()
           join((if d.contingency.entered_at != none { "Entrada em contingência: " + d.contingency.entered_at }, if d.contingency.reason != none { "Justificativa: " + d.contingency.reason }), " - ")
         }

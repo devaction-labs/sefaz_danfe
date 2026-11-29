@@ -120,6 +120,43 @@ defmodule SefazDanfe.OptionsTest do
     end
   end
 
+  describe ":copy" do
+    defp nfce_text(opts) do
+      assert {:ok, pdf} =
+               SefazDanfe.render(Fixtures.xml("nfce", "consumer-identified-card"), opts)
+
+      pdf |> PdfText.pages() |> Enum.join(" ") |> String.replace(~r/\s+/, " ")
+    end
+
+    test ":establishment prints Via do Estabelecimento; :consumer (the default) does not" do
+      assert nfce_text(copy: :establishment) =~ "Via do Estabelecimento"
+      refute nfce_text(copy: :consumer) =~ "Via do Estabelecimento"
+      refute nfce_text([]) =~ "Via do Estabelecimento"
+    end
+
+    test "is right after the emission date and time, on both papers" do
+      for paper <- [:mm80, :mm58] do
+        assert nfce_text(copy: :establishment, paper: paper) =~
+                 ~r/Emissão \d\d\/\d\d\/\d{4} \d\d:\d\d:\d\d · Via do Estabelecimento/
+      end
+    end
+
+    test "rejects any other copy" do
+      xml = Fixtures.xml("nfce", "consumer-identified-card")
+
+      assert {:error, {:invalid_options, {:copy, :third}}} = SefazDanfe.render(xml, copy: :third)
+
+      assert {:error, {:invalid_options, {:copy, "consumer"}}} =
+               SefazDanfe.data(xml, copy: "consumer")
+    end
+
+    test "is ignored by the other documents" do
+      xml = Fixtures.xml("cte", "cte")
+      assert {:ok, pdf} = SefazDanfe.render(xml, copy: :establishment)
+      refute pdf |> PdfText.pages() |> Enum.join(" ") =~ "Via do Estabelecimento"
+    end
+  end
+
   defp logo(:png), do: Fixtures.png()
   defp logo(:svg), do: Fixtures.svg()
 

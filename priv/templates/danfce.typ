@@ -20,8 +20,16 @@
 #let logo = doc.at("logo", default: none)
 #let logo-image(box-width, box-height) = image(read("logo", encoding: none), format: logo, width: box-width, height: box-height, fit: "contain")
 
-// the NFC-e manual: an offline emission (tpEmis 9) says so and, until it is authorized, is pending
+// the NFC-e manual (Divisões I and VII): an offline emission (tpEmis 9) prints "EMITIDA EM CONTINGÊNCIA" and
+// "Pendente de autorização" in emphasis, below the header and below the identification of the NFC-e (no
+// authorization protocol, no dhCont / xJust)
 #let offline = d.emission_type == 9
+#let establishment-copy = doc.at("copy", default: "consumer") == "establishment"
+#let offline-notice() = block(width: 100%, stroke: 0.6pt + black, inset: 1.2mm, align(center, {
+  text(size: s(8pt), weight: "bold", [EMITIDA EM CONTINGÊNCIA])
+  linebreak()
+  text(size: s(7.5pt), weight: "bold", [Pendente de autorização])
+}))
 
 #let g(value, ..keys) = {
   let current = value
@@ -107,13 +115,7 @@
 
 #if offline {
   v(1.2mm)
-  block(width: 100%, stroke: 0.6pt + black, inset: 1.2mm, centered({
-    text(size: s(8pt), weight: "bold", [EMITIDA EM CONTINGÊNCIA])
-    if d.protocol == none {
-      linebreak()
-      text(size: s(7pt), weight: "bold", [Pendente de autorização])
-    }
-  }))
+  offline-notice()
 }
 
 #separator
@@ -256,7 +258,10 @@
   text(size: s(7pt), weight: "bold", [NFC-e nº #t(d.number) Série #t(d.series)])
   linebreak()
   text(size: s(6.5pt), [Emissão #t(d.issued_at)])
-  if d.protocol != none {
+  if establishment-copy {
+    text(size: s(6.5pt), weight: "bold", [ · Via do Estabelecimento])
+  }
+  if d.protocol != none and not offline {
     linebreak()
     text(size: s(6.5pt), [Protocolo de autorização: #t(d.protocol.number)])
     if present(d.protocol.authorized_at) {
@@ -265,6 +270,11 @@
     }
   }
 })
+
+#if offline {
+  v(1.2mm)
+  offline-notice()
+}
 
 // ---------------------------------------------------------------------------------------------
 // the QR Code: drawn from the runs of dark modules, 36 mm wide inside its quiet zone
@@ -289,8 +299,7 @@
 // additional information
 
 #let extra = g(d, "additional_info")
-#let contingency = if offline { d.contingency } else { none }
-#if (extra != none and (present(g(extra, "taxpayer")) or present(g(extra, "fisco")))) or contingency != none {
+#if extra != none and (present(g(extra, "taxpayer")) or present(g(extra, "fisco"))) {
   separator
   text(size: s(6pt), weight: "bold", [INFORMAÇÕES ADICIONAIS])
   linebreak()
@@ -298,13 +307,5 @@
   if present(g(extra, "fisco")) {
     linebreak()
     text(size: s(6pt), t(g(extra, "fisco")))
-  }
-  if contingency != none {
-    if extra != none and (present(g(extra, "taxpayer")) or present(g(extra, "fisco"))) { linebreak() }
-    if present(contingency.entered_at) { text(size: s(6pt), [Entrada em contingência: #contingency.entered_at]) }
-    if present(contingency.reason) {
-      if present(contingency.entered_at) { linebreak() }
-      text(size: s(6pt), [Justificativa: #contingency.reason])
-    }
   }
 }

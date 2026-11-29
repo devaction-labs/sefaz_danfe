@@ -29,6 +29,8 @@ defmodule SefazDanfe do
       NFC-e, DACTE and DAMDFE inside a fixed box, scaled to fit without distortion. Default `nil`
       (no logo).
     * `:paper` - the width of the DANFE NFC-e receipt: `:mm80` (default) or `:mm58`.
+    * `:copy` - the copy of the DANFE NFC-e: `:consumer` (default) or `:establishment`, which prints
+      "Via do Estabelecimento" next to the emission date and time.
     * `:orientation` - the page of the DANFE of an NF-e (model 55): `:portrait`, `:landscape` or
       `:auto` (the default), which follows the `tpImp` of the XML (2 is landscape, anything else
       is portrait). The landscape DANFE has the canhoto on the left, vertical, as the MOC
@@ -40,7 +42,7 @@ defmodule SefazDanfe do
 
     * `{:error, :unsupported_document}` - the XML is not one of the documents above;
     * `{:error, {:invalid_options, reason}}` - an unknown option or a value the option does not accept
-      (`{:invalid_options, {:logo, reason}}`, `{:invalid_options, {:paper, value}}`,
+      (`{:invalid_options, {:logo, reason}}`, `{:invalid_options, {:paper, value}}`, `{:invalid_options, {:copy, value}}`,
       `{:invalid_options, {:orientation, value}}`, `{:invalid_options, {:not_a_boolean, key}}`);
     * `{:error, {:unreadable, reason}}` - the XML cannot be parsed;
     * `{:error, :no_access_key}`, `{:error, {:barcode, reason}}`, `{:error, {:qr_code, reason}}` -
@@ -64,9 +66,16 @@ defmodule SefazDanfe do
   @type reason :: :unsupported_document | {:unreadable, term()} | term()
 
   # The options that shape the drawing (Renderer), as opposed to the ones that shape the data.
-  @render_options [:logo, :paper, :orientation]
+  @render_options [:logo, :paper, :orientation, :copy]
 
-  @defaults [canceled: false, closed: false, logo: nil, paper: :mm80, orientation: :auto]
+  @defaults [
+    canceled: false,
+    closed: false,
+    logo: nil,
+    paper: :mm80,
+    orientation: :auto,
+    copy: :consumer
+  ]
 
   @root ~r/<(?:[\w.-]+:)?(nfeProc|NFe|cteProc|CTe|cteOSProc|CTeOS|mdfeProc|MDFe)[\s>\/]/
   @model ~r/<(?:[\w.-]+:)?mod>\s*(\d+)\s*</
@@ -162,6 +171,9 @@ defmodule SefazDanfe do
 
   defp check(:paper, paper) when paper in [:mm80, :mm58], do: :ok
   defp check(:paper, paper), do: {:error, {:paper, paper}}
+
+  defp check(:copy, copy) when copy in [:consumer, :establishment], do: :ok
+  defp check(:copy, copy), do: {:error, {:copy, copy}}
 
   defp check(:orientation, orientation) when orientation in [:auto, :portrait, :landscape],
     do: :ok

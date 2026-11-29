@@ -16,8 +16,9 @@
 #let logo = doc.at("logo", default: none)
 #let logo-image(width, height) = image(read("logo", encoding: none), format: logo, width: width, height: height, fit: "contain")
 
-// DAMDFE manual: the contingency notice for tpEmis 2
-#let notice = if d.emission_type == 2 { "DAMDFE EM CONTINGÊNCIA - IMPRESSO EM DECORRÊNCIA DE PROBLEMAS TÉCNICOS" } else { none }
+// DAMDFE manual (MOC 3.00a, Anexo II, 2.4): in a contingency (tpEmis 2) "EMISSÃO EM CONTINGÊNCIA" is printed in
+// emphasis in the place of the authorization protocol (no banner)
+#let contingency = d.emission_type == 2
 
 // ---------------------------------------------------------------------------------------------
 // helpers
@@ -73,7 +74,7 @@
 #set text(font: "IBM Plex Sans", size: 7pt, lang: "pt", region: "br", hyphenate: false)
 #set par(leading: 0.35em, spacing: 0pt, justify: false)
 
-#let banner-height = (if closed or homologation { 5mm } else { 0mm }) + (if notice != none { 5mm } else { 0mm })
+#let banner-height = (if closed or homologation { 5mm } else { 0mm })
 #let header-height = banner-height + 30mm + 9mm
 #let top-margin = 5mm + header-height + 1.5mm
 
@@ -98,9 +99,6 @@
   block(width: 100%, height: header-height, breakable: false, {
     if banner.len() > 0 {
       block(width: 100%, height: 5mm, fill: if closed { rgb("#1b5e20") } else { rgb("#333333") }, align(center + horizon, text(size: 7.5pt, weight: "bold", fill: white, banner.join(" · "))))
-    }
-    if notice != none {
-      block(width: 100%, height: 5mm, fill: rgb("#8a4b00"), align(center + horizon, text(size: 6.8pt, weight: "bold", fill: white, notice)))
     }
     grid(
       columns: (64mm, 32mm, 68mm, 36mm),
@@ -169,7 +167,11 @@
       (116mm, 84mm),
       9mm,
       cell("Tipo do emitente", g(d, "emitter_type")),
-      cell("Protocolo de autorização de uso", g(d, "protocol", "text"), align: center),
+      if contingency {
+        cell("Protocolo de autorização de uso", "EMISSÃO EM CONTINGÊNCIA", size: 9pt, align: center)
+      } else {
+        cell("Protocolo de autorização de uso", g(d, "protocol", "text"), align: center)
+      },
     )
   })
 }
@@ -281,7 +283,7 @@
       linebreak()
       [MDF-e emitido em ambiente de homologação - SEM VALOR FISCAL]
     }
-    if notice != none and d.contingency != none {
+    if d.contingency != none {
       linebreak()
       join((if d.contingency.entered_at != none { "Entrada em contingência: " + d.contingency.entered_at }, if d.contingency.reason != none { "Justificativa: " + d.contingency.reason }), " - ")
     }
