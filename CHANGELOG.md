@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.2.0 - 2026-12-12
+
+Complete parity with the renderers the extraction came from: every field the in-house DANFE, DANFE
+NFC-e, DACTE and DAMDFE of TaxDoc print is now printed here (the text of both PDFs was compared
+for every fixture; the only missing fields were the tax reform ones below).
+
+### Features
+
+- Tax reform (IBS, CBS and IS) on the items of the DANFE (portrait and landscape): each item prints
+  below its description "IBS/CBS CST .. cClassTrib .. · BC R$ ..", and the IBS, CBS and IS amounts.
+  The data of an item has a new `"reform"` map (`"cst"`, `"classification"`, `"ibs_cbs_base"`,
+  `"ibs_rate"`, `"ibs_amount"`, `"cbs_rate"`, `"cbs_amount"`, `"is_cst"`, `"is_classification"`,
+  `"is_amount"`), `nil` when the item carries neither the `IBSCBS` nor the `IS` group.
+- Tax reform totals on the DANFE NFC-e (80 mm and 58 mm): the block "TRIBUTOS DA REFORMA" with the IBS,
+  CBS and IS amounts below "Valor a pagar". The totals of the data have a new `"ibs_cbs_is"` map
+  (`"ibs_cbs_base"`, `"ibs_amount"`, `"cbs_amount"`, `"is_amount"`), `nil` without `IBSCBSTot` and `ISTot`.
+- Tax reform on the DACTE (CT-e and CT-e OS): the block "Informações da reforma tributária (IBS/CBS)"
+  (CST, cClassTrib, base, IBS, CBS and the total of the document, `IBSCBS` and `vTotDFe` of `imp`);
+  the data has a new `"reform"` map, `nil` without the group.
+- Golden cases `nfce-reform` and `dacte-reform`.
+
+### Changed
+
+- The items of a DANFE with the reform group take up to two more lines, so a document with many
+  items can take one more sheet than before.
+
+### Fixed
+
+- The telemetry tests no longer see the spans of the tests that render in parallel.
+
+### Dependencies
+
+- `sefaz_nfe` `~> 0.5.0 or ~> 0.6.0` (0.4.x is no longer supported; the suite runs on 0.5.1 and
+  0.6.2). `typst` stays at `== 0.4.5`, the version TaxDoc locks.
+
 ## 0.1.0 - 2026-11-29
 
 ### Features
