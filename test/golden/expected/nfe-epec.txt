@@ -146,6 +146,8 @@ ALÍQ.
 IPI
 PROD-0001
 Caneta esferográfica azul modelo 1
+IBS/CBS CST 000 cClassTrib 000001 · BC R$ 240,00
+IBS R$ 0,24 · CBS R$ 2,16
 96081000
 000
 6101

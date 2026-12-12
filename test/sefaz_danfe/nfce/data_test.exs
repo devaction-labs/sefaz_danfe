@@ -45,7 +45,9 @@ defmodule SefazDanfe.Nfce.DataTest do
 
     test "is an error, never a crash, for what is not an NFC-e" do
       assert {:error, _reason} = Data.from_xml("not xml")
-      assert {:error, _reason} = Data.from_xml("<nfeProc><NFe/></nfeProc>")
+
+      assert {:error, _reason} =
+               Data.from_xml(~s(<nfeProc xmlns="http://example.com/other"><NFe/></nfeProc>))
     end
 
     test "the QR code symbol reads back as its text", %{data: data} do

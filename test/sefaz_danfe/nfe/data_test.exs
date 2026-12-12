@@ -292,7 +292,10 @@ defmodule SefazDanfe.Nfe.DataTest do
   describe "unreadable input" do
     test "is an error, never a crash" do
       assert {:error, _reason} = Data.from_xml("not xml")
-      assert {:error, _reason} = Data.from_xml("<nfeProc><NFe/></nfeProc>")
+
+      assert {:error, _reason} =
+               Data.from_xml(~s(<nfeProc xmlns="http://example.com/other"><NFe/></nfeProc>))
+
       assert {:error, {:xml, :dtd_forbidden}} = Data.from_xml("<!DOCTYPE x><a/>")
     end
   end

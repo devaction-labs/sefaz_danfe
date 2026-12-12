@@ -196,6 +196,24 @@
 #v(0.8mm)
 #row([Valor a pagar R\$], t(totals.document_amount), weight: "bold", size: s(8.5pt))
 
+#let reform = totals.at("ibs_cbs_is", default: none)
+#if reform != none {
+  v(1.2mm)
+  row([TRIBUTOS DA REFORMA], [VALOR R\$], weight: "bold", size: s(6pt))
+  if present(reform.ibs_amount) {
+    v(0.6mm)
+    row([IBS], t(reform.ibs_amount))
+  }
+  if present(reform.cbs_amount) {
+    v(0.6mm)
+    row([CBS], t(reform.cbs_amount))
+  }
+  if present(reform.is_amount) {
+    v(0.6mm)
+    row([IS], t(reform.is_amount))
+  }
+}
+
 #v(1.2mm)
 #row([FORMA DE PAGAMENTO], [VALOR PAGO R\$], weight: "bold", size: s(6pt))
 #for payment in d.payments {

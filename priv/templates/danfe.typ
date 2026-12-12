@@ -442,6 +442,20 @@
           linebreak()
           text(size: 5.2pt, item.additional_info)
         }
+        let reform = g(item, "reform")
+        if reform != none {
+          linebreak()
+          text(size: 5.2pt, join((
+            if g(reform, "cst") != none { "IBS/CBS CST " + reform.cst + " cClassTrib " + t(g(reform, "classification")) },
+            if g(reform, "ibs_cbs_base") != none { "BC R$ " + reform.ibs_cbs_base },
+          ), " · "))
+          linebreak()
+          text(size: 5.2pt, join((
+            if g(reform, "ibs_amount") != none { "IBS R$ " + reform.ibs_amount },
+            if g(reform, "cbs_amount") != none { "CBS R$ " + reform.cbs_amount },
+            if g(reform, "is_amount") != none { "IS R$ " + reform.is_amount },
+          ), " · "))
+        }
         for trace in item.traceability {
           linebreak()
           text(size: 5.2pt, join(("Lote: " + t(trace.batch), "Qtde: " + t(trace.quantity), if trace.manufactured_on != none { "Fab.: " + trace.manufactured_on }, if trace.expires_on != none { "Val.: " + trace.expires_on }), " "))
