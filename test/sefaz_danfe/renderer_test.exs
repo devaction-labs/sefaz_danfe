@@ -141,7 +141,7 @@ defmodule SefazDanfe.RendererTest do
 
   describe "pagination" do
     test "many items break into pages, with the header and the column titles on each" do
-      {pdf, data} = pdf!(items: 60)
+      {pdf, data} = pdf!(items: 36)
       pages = PdfText.pages(pdf)
 
       assert PdfText.page_count(pdf) == 2
@@ -163,8 +163,8 @@ defmodule SefazDanfe.RendererTest do
       assert first =~ "DESTINATÁRIO / REMETENTE"
       refute second =~ "DESTINATÁRIO / REMETENTE"
       assert first =~ "PROD-0001"
-      refute first =~ "PROD-0060"
-      assert second =~ "PROD-0060"
+      refute first =~ "PROD-0036"
+      assert second =~ "PROD-0036"
       assert second =~ "DADOS ADICIONAIS"
       refute first =~ "DADOS ADICIONAIS"
     end

@@ -288,8 +288,44 @@ defmodule SefazDanfe.Nfe.Data do
       "icms_amount" => zero_money(icms(imposto[:icms])[:v_icms]),
       "icms_rate" => zero_percent(icms(imposto[:icms])[:p_icms]),
       "ipi_amount" => zero_money(get_in(imposto, [:ipi, :ipi_trib, :v_ipi])),
-      "ipi_rate" => zero_percent(get_in(imposto, [:ipi, :ipi_trib, :p_ipi]))
+      "ipi_rate" => zero_percent(get_in(imposto, [:ipi, :ipi_trib, :p_ipi])),
+      "reform" => item_reform(imposto)
     }
+  end
+
+  # The reform groups of the item (`IBSCBS` and `IS`): the CST and cClassTrib, the base and the
+  # IBS, CBS and IS values. `nil` when the item carries neither group.
+  defp item_reform(imposto) do
+    ibs_cbs = imposto[:ibs_cbs]
+    selective = imposto[:is]
+
+    if ibs_cbs || selective do
+      %{
+        "cst" => ibs_cbs && ibs_cbs[:cst],
+        "classification" => ibs_cbs && ibs_cbs[:c_class_trib],
+        "ibs_cbs_base" => Format.money(get_in(ibs_cbs, [:g_ibs_cbs, :v_bc])),
+        "ibs_rate" => ibs_rate(get_in(ibs_cbs, [:g_ibs_cbs])),
+        "ibs_amount" => Format.money(get_in(ibs_cbs, [:g_ibs_cbs, :v_ibs])),
+        "cbs_rate" => Format.percent(get_in(ibs_cbs, [:g_ibs_cbs, :g_cbs, :p_cbs])),
+        "cbs_amount" => Format.money(get_in(ibs_cbs, [:g_ibs_cbs, :g_cbs, :v_cbs])),
+        "is_cst" => selective && selective[:cst_is],
+        "is_classification" => selective && selective[:c_class_trib_is],
+        "is_amount" => Format.money(selective && selective[:v_is])
+      }
+    end
+  end
+
+  # The IBS rate of an item is the sum of the state and the municipal ones.
+  defp ibs_rate(nil), do: nil
+
+  defp ibs_rate(group) do
+    rates =
+      [get_in(group, [:g_ibs_uf, :p_ibs_uf]), get_in(group, [:g_ibs_mun, :p_ibs_mun])]
+      |> Enum.reject(&is_nil/1)
+      |> Enum.map(&Decimal.new/1)
+
+    if rates != [],
+      do: rates |> Enum.reduce(&Decimal.add/2) |> Decimal.to_string(:normal) |> Format.percent()
   end
 
   defp zero_money(nil), do: Format.money("0")
