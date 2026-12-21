@@ -70,6 +70,14 @@ defmodule SefazDanfe.Test.Fixtures do
   end
 
   @doc """
+  An NF-e `xml` whose `total/vNFTot` (the total with IBS/CBS/IS) is `amount`, leaving `vNF` alone.
+  """
+  @spec with_vnftot(String.t(), String.t()) :: String.t()
+  def with_vnftot(xml, amount) do
+    String.replace(xml, ~r{<vNFTot>[^<]*</vNFTot>}, "<vNFTot>#{amount}</vNFTot>", global: false)
+  end
+
+  @doc """
   A CT-e `xml` with the reform group (`IBSCBS` and `vTotDFe`) closing its `imp`.
   """
   @spec with_cte_reform(String.t()) :: String.t()

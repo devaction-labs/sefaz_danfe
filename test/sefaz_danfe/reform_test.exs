@@ -73,6 +73,32 @@ defmodule SefazDanfe.ReformTest do
     end
   end
 
+  describe "the totals of the DANFE NF-e when vNFTot differs from vNF" do
+    setup do
+      xml = Fixtures.with_vnftot(Fixtures.proc_xml(), "254.40")
+      assert xml =~ "<vNF>252.00</vNF>"
+      assert xml =~ "<vNFTot>254.40</vNFTot>"
+      %{xml: xml}
+    end
+
+    test "keep vNF as the document amount and vNFTot as the amount with IBS/CBS/IS", %{xml: xml} do
+      assert {:ok, data} = Nfe.Data.from_xml(xml)
+
+      assert data["totals"]["document_amount"] == "252,00"
+      assert data["totals"]["ibs_cbs_is"]["document_amount"] == "254,40"
+    end
+
+    test "print both amounts in the portrait and in the landscape DANFE", %{xml: xml} do
+      for orientation <- [:portrait, :landscape] do
+        assert {:ok, pdf} = SefazDanfe.render(xml, orientation: orientation)
+        text = text(pdf)
+
+        assert text =~ "252,00"
+        assert text =~ "254,40"
+      end
+    end
+  end
+
   describe "the totals of the DANFE NFC-e" do
     test "carry the IBS, CBS and IS amounts" do
       xml = "nfce" |> Fixtures.xml("consumer-identified-card") |> Fixtures.with_nfce_reform()
