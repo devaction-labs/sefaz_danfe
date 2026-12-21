@@ -1,7 +1,7 @@
 defmodule SefazDanfe.MixProject do
   use Mix.Project
 
-  @version "0.1.0"
+  @version "0.2.0"
   @source_url "https://github.com/devaction-labs/sefaz_danfe"
 
   def project do
@@ -68,7 +68,7 @@ defmodule SefazDanfe.MixProject do
 
   defp deps do
     [
-      {:sefaz_nfe, "~> 0.4.3 or ~> 0.5.0"},
+      {:sefaz_nfe, "~> 0.5.0 or ~> 0.6.0"},
       {:typst, "== 0.4.5"},
       {:telemetry, "~> 1.3"},
       {:decimal, "~> 2.0 or ~> 3.0"},

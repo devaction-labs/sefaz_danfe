@@ -79,7 +79,7 @@ defmodule SefazDanfe.Nfe.LandscapeTest do
     end
 
     test "many items make many sheets: header repeated, additional data on the last one only" do
-      xml = Fixtures.proc_xml(items: 45, info: "Observação do contribuinte ZZTOP")
+      xml = Fixtures.proc_xml(items: 24, info: "Observação do contribuinte ZZTOP")
 
       assert {:ok, pdf} = SefazDanfe.render(xml, orientation: :landscape)
       assert PdfText.page_count(pdf) == 2

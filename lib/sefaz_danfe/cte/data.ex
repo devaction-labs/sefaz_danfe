@@ -101,6 +101,7 @@ defmodule SefazDanfe.Cte.Data do
       "receiver" => party(cte[:receb]),
       "amounts" => amounts(cte[:v_prest]),
       "icms" => icms(get_in(cte, [:imp, :icms])),
+      "reform" => reform(cte[:imp]),
       "cargo" => cargo(cte[:inf_cte_norm]),
       "service" => service(cte[:inf_cte_norm]),
       "modal_data" => modal(cte[:inf_cte_norm]),
@@ -347,4 +348,22 @@ defmodule SefazDanfe.Cte.Data do
         end
     }
   end
+
+  # The reform group of the service (`IBSCBS` of `imp`): the CST and cClassTrib and the IBS and CBS
+  # values; `nil` when the document does not carry it.
+  defp reform(%{ibs_cbs: ibs_cbs} = imp) do
+    group = ibs_cbs[:g_ibs_cbs] || %{}
+
+    %{
+      "cst" => ibs_cbs[:cst],
+      "classification" => ibs_cbs[:c_class_trib],
+      "base" => Format.money(group[:v_bc]),
+      "ibs_amount" => Format.money(group[:v_ibs]),
+      "cbs_rate" => Format.percent(get_in(group, [:g_cbs, :p_cbs])),
+      "cbs_amount" => Format.money(get_in(group, [:g_cbs, :v_cbs])),
+      "document_amount" => Format.money(imp[:v_tot_dfe])
+    }
+  end
+
+  defp reform(_imp), do: nil
 end

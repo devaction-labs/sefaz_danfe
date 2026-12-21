@@ -55,6 +55,51 @@ defmodule SefazDanfe.Test.Fixtures do
     end
   end
 
+  @doc """
+  An NFC-e `xml` with the reform totals (`ISTot` and `IBSCBSTot`) after its `ICMSTot`.
+  """
+  @spec with_nfce_reform(String.t()) :: String.t()
+  def with_nfce_reform(xml) do
+    String.replace(
+      xml,
+      "</ICMSTot>",
+      "</ICMSTot><ISTot><vIS>0.50</vIS></ISTot>" <>
+        "<IBSCBSTot><vBCIBSCBS>5.00</vBCIBSCBS><gIBS><vIBS>0.01</vIBS></gIBS><gCBS><vCBS>0.05</vCBS></gCBS></IBSCBSTot>",
+      global: false
+    )
+  end
+
+  @doc """
+  An NF-e `xml` whose `total/vNFTot` (the total with IBS/CBS/IS) is `amount`, leaving `vNF` alone.
+  """
+  @spec with_vnftot(String.t(), String.t()) :: String.t()
+  def with_vnftot(xml, amount) do
+    String.replace(xml, ~r{<vNFTot>[^<]*</vNFTot>}, "<vNFTot>#{amount}</vNFTot>", global: false)
+  end
+
+  @doc """
+  A CT-e `xml` with the reform group (`IBSCBS` and `vTotDFe`) closing its `imp`.
+  """
+  @spec with_cte_reform(String.t()) :: String.t()
+  def with_cte_reform(xml) do
+    String.replace(
+      xml,
+      "</ICMS></imp>",
+      "</ICMS><IBSCBS><CST>000</CST><cClassTrib>000001</cClassTrib><gIBSCBS><vBC>1500.00</vBC>" <>
+        "<vIBS>1.50</vIBS><gCBS><pCBS>0.9000</pCBS><vCBS>13.50</vCBS></gCBS></gIBSCBS></IBSCBS>" <>
+        "<vTotDFe>1500.00</vTotDFe></imp>",
+      global: false
+    )
+  end
+
+  @doc "`xml` of an NF-e without the `IBSCBS` and `IS` groups of its items."
+  @spec without_item_reform(String.t()) :: String.t()
+  def without_item_reform(xml) do
+    xml
+    |> String.replace(~r{<IBSCBS>.*?</IBSCBS>}s, "")
+    |> String.replace(~r{<IS>.*?</IS>}s, "")
+  end
+
   @doc "A PNG of `size` x `size` pixels, a solid blue square."
   @spec png(pos_integer()) :: binary()
   def png(size \\ 40) do

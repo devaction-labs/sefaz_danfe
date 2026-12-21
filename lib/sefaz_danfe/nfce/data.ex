@@ -184,8 +184,26 @@ defmodule SefazDanfe.Nfce.Data do
       "discount_amount" => Format.money(positive(icms[:v_desc])),
       "other_amount" => Format.money(other(icms)),
       "document_amount" => Format.money(icms[:v_nf]),
-      "approximate_taxes_amount" => Format.money(icms[:v_tot_trib])
+      "approximate_taxes_amount" => Format.money(icms[:v_tot_trib]),
+      "ibs_cbs_is" => reform_totals(nfe[:total])
     }
+  end
+
+  # The reform totals (`IBSCBSTot`, `ISTot`); `nil` when the document carries neither.
+  defp reform_totals(nil), do: nil
+
+  defp reform_totals(total) do
+    ibs_cbs = total[:ibs_cbs_tot]
+    selective = total[:is_tot]
+
+    if ibs_cbs || selective do
+      %{
+        "ibs_cbs_base" => Format.money(ibs_cbs[:v_bc_ibs_cbs]),
+        "ibs_amount" => Format.money(get_in(ibs_cbs, [:g_ibs, :v_ibs])),
+        "cbs_amount" => Format.money(get_in(ibs_cbs, [:g_cbs, :v_cbs])),
+        "is_amount" => Format.money(selective && selective[:v_is])
+      }
+    end
   end
 
   defp other(icms) do

@@ -15,7 +15,8 @@ browser):
 
 Every layout, with its preview and the call that draws it, is in the [Layouts guide](guides/layouts.md).
 
-The XML is read with the parser of [`sefaz_nfe`](https://github.com/devaction-labs/sefaz_nfe).
+The XML is read with the parser of [`sefaz_nfe`](https://github.com/devaction-labs/sefaz_nfe)
+(`~> 0.5.0 or ~> 0.6.0`).
 Nothing here talks to the SEFAZ, a database or a web framework.
 
 ## Installation
@@ -23,7 +24,7 @@ Nothing here talks to the SEFAZ, a database or a web framework.
 ```elixir
 def deps do
   [
-    {:sefaz_danfe, "~> 0.1.0"}
+    {:sefaz_danfe, "~> 0.2.0"}
   ]
 end
 ```
@@ -67,6 +68,18 @@ SefazDanfe.render(nfce_xml, paper: :mm58)
 
 The logo's format is named, not guessed, and its bytes are checked against it; it reaches Typst as a
 virtual file, never as markup.
+
+### Tax reform (IBS, CBS, IS)
+
+What the XML carries of the reform is printed, and nothing is computed:
+
+| Document | Where | Data key |
+| -------- | ----- | -------- |
+| NF-e (portrait and landscape) | under the description of each item: "IBS/CBS CST .. cClassTrib .. · BC R$ ..", then the IBS, CBS and IS amounts (the totals of the "Cálculo do imposto" block were already printed) | `"items"` > `"reform"` |
+| NFC-e (80 mm and 58 mm) | block "TRIBUTOS DA REFORMA" with IBS, CBS and IS, below "Valor a pagar" | `"totals"` > `"ibs_cbs_is"` |
+| CT-e, CT-e OS | block "Informações da reforma tributária (IBS/CBS)": CST, cClassTrib, base, IBS, CBS, total of the document | `"reform"` |
+
+A document without the groups prints none of this and the keys are `nil`.
 
 ### Contingency notices
 

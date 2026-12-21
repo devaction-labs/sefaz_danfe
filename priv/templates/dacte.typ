@@ -245,6 +245,21 @@
   cell("Valor do ICMS", g(icms, "amount"), align: right),
 )
 
+#let reform = g(d, "reform")
+#if reform != none {
+  title("Informações da reforma tributária (IBS/CBS)")
+  fields(
+    (0.7fr, 1fr, 1fr, 1fr, 1fr, 1.2fr),
+    9mm,
+    cell("CST", g(reform, "cst")),
+    cell("cClassTrib", g(reform, "classification")),
+    cell("Base de cálculo IBS/CBS", g(reform, "base"), align: right),
+    cell("Valor do IBS", g(reform, "ibs_amount"), align: right),
+    cell("Valor da CBS", g(reform, "cbs_amount"), align: right),
+    cell("Valor total do documento", g(reform, "document_amount"), align: right),
+  )
+}
+
 #if d.model == 57 {
   let cargo = g(d, "cargo")
   title("Informações da carga")
